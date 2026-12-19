@@ -1,5 +1,4 @@
 const customStyles = `
-/* Custom Premium Design System */
 
 body {
     background-color: #fcfdfc !important;
@@ -70,7 +69,6 @@ body {
     width: 80px;
 }
 
-/* Scroll Animations */
 @keyframes scroll {
     0% { transform: translateX(0); }
     100% { transform: translateX(-50%); }
@@ -90,18 +88,17 @@ body {
     animation-play-state: paused;
 }
 
-/* Category Bubble Styles */
 .bubble-container {
     display: flex;
     justify-content: flex-start;
     gap: 20px;
     overflow-x: auto;
     padding: 15px 5px;
-    scrollbar-width: none; /* Firefox */
+    scrollbar-width: none;
 }
 
 .bubble-container::-webkit-scrollbar {
-    display: none; /* Chrome, Safari, Opera */
+    display: none;
 }
 
 .category-bubble {
@@ -152,7 +149,6 @@ body {
     color: #52c41a;
 }
 
-/* Restaurant Explorer UI Card Styles */
 .restaurant-card {
     border-radius: 16px !important;
     overflow: hidden;
@@ -215,7 +211,6 @@ body {
     background-color: #d4b106;
 }
 
-/* Hero Section */
 .hero-search-bar .ant-input-search-button {
     background-color: #52c41a !important;
     border-color: #52c41a !important;
@@ -232,7 +227,6 @@ body {
     box-shadow: 0 0 0 2px rgba(82, 196, 26, 0.2) !important;
 }
 
-/* Pulse effects */
 .pulse-badge {
     animation: pulse 2s infinite;
 }

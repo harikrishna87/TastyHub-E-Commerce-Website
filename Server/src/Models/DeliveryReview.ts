@@ -39,7 +39,6 @@ const DeliveryReviewSchema = new Schema<IDeliveryReview>(
   }
 );
 
-// Enforce rating a delivery executive unique per order
 DeliveryReviewSchema.index({ order: 1 }, { unique: true });
 
 const DeliveryReview = mongoose.model<IDeliveryReview>('DeliveryReview', DeliveryReviewSchema);

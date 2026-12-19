@@ -2,7 +2,6 @@ import { Request, Response } from 'express';
 import Inquiry from '../Models/Inquiry';
 import EmailService from '../Utils/EmailService';
 
-// Submit a new contact inquiry (Public)
 export const createInquiry = async (req: Request, res: Response): Promise<void> => {
   try {
     const { fullname, email, phone, preferredDish, dietaryRestrictions, orderType, message, guestCount, eventDate } = req.body;
@@ -26,7 +25,6 @@ export const createInquiry = async (req: Request, res: Response): Promise<void> 
 
     await newInquiry.save();
 
-    // Trigger asynchronous emails so customer gets a confirmation and admin is notified
     EmailService.sendContactInquiryEmail(newInquiry).catch(err => console.error('Failed to notify admin:', err));
     EmailService.sendInquiryConfirmationToCustomer(newInquiry).catch(err => console.error('Failed to confirm to customer:', err));
 
@@ -45,7 +43,6 @@ export const createInquiry = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-// Retrieve all customer inquiries (Admin only)
 export const getInquiries = async (req: Request, res: Response): Promise<void> => {
   try {
     const inquiries = await Inquiry.find({}).sort({ createdAt: -1 });
@@ -63,7 +60,6 @@ export const getInquiries = async (req: Request, res: Response): Promise<void> =
   }
 };
 
-// Reply to a customer inquiry (Admin only)
 export const replyToInquiry = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -84,7 +80,6 @@ export const replyToInquiry = async (req: Request, res: Response): Promise<void>
     inquiry.adminReply = replyMessage;
     await inquiry.save();
 
-    // Trigger transactional reply email to the customer
     EmailService.sendInquiryReplyToCustomer(inquiry, replyMessage).catch((emailErr) => {
       console.error('❌ Failed to email admin response to customer:', emailErr);
     });

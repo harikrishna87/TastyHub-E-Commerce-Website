@@ -9,10 +9,9 @@ import Restaurant from '../Models/Restaurant';
 
 export const getSystemStats = async (req: Request, res: Response): Promise<void> => {
   try {
-    // 1. Gather API stats
+
     const apiStats = metricsTracker.getStats();
 
-    // 2. Measure Database latency (Ping)
     const dbStart = process.hrtime();
     let dbHealthy = false;
     try {
@@ -26,7 +25,6 @@ export const getSystemStats = async (req: Request, res: Response): Promise<void>
     const dbDiff = process.hrtime(dbStart);
     const dbLatencyMs = dbDiff[0] * 1e3 + dbDiff[1] * 1e-6;
 
-    // 3. Database Stats (size, collections count, indexes)
     let dbStats = null;
     if (mongoose.connection.db) {
       try {
@@ -36,7 +34,6 @@ export const getSystemStats = async (req: Request, res: Response): Promise<void>
       }
     }
 
-    // 4. Collection Document Counts
     let collectionsCount = {
       users: 0,
       products: 0,
@@ -55,7 +52,6 @@ export const getSystemStats = async (req: Request, res: Response): Promise<void>
       console.error('Failed to count documents in collections:', countErr);
     }
 
-    // 5. System Metrics (Memory, CPU, Uptime)
     const memoryUsage = process.memoryUsage();
     const serverUptime = process.uptime();
     const systemInfo = {
@@ -78,7 +74,7 @@ export const getSystemStats = async (req: Request, res: Response): Promise<void>
         },
         apiStats,
         databaseStats: {
-          connectionState: mongoose.connection.readyState, // 0 = disconnected, 1 = connected, 2 = connecting, 3 = disconnecting
+          connectionState: mongoose.connection.readyState,
           latencyMs: dbLatencyMs,
           dbName: mongoose.connection.name || 'Unknown',
           stats: dbStats ? {

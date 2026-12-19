@@ -6,7 +6,6 @@ import Product from '../Models/Products';
 import User from '../Models/Users';
 import Order from '../Models/Orders';
 
-// Create or Update a Product Review by Customer
 export const createProductReview = async (req: Request, res: Response): Promise<void> => {
   try {
     const { productId } = req.params;
@@ -45,27 +44,23 @@ export const createProductReview = async (req: Request, res: Response): Promise<
       return;
     }
 
-    // Create or update review uniquely per order per product
     const updatedReview = await ProductReview.findOneAndUpdate(
       { order: orderId, product: productId },
       { user: userId, rating, review },
       { new: true, upsert: true }
     );
 
-    // Recalculate average rating and unique customer review count for the product
     const reviews = await ProductReview.find({ product: productId });
     const count = reviews.length;
     const rateSum = reviews.reduce((sum, item) => sum + item.rating, 0);
     const averageRate = count > 0 ? Number((rateSum / count).toFixed(1)) : 0;
 
-    // Update Product document
     productExists.rating = {
       rate: averageRate,
       count: count,
     };
     await productExists.save();
 
-    // Mark order as rated for products
     await Order.findByIdAndUpdate(orderId, { isProductRated: true });
 
     res.status(200).json({
@@ -83,7 +78,6 @@ export const createProductReview = async (req: Request, res: Response): Promise<
   }
 };
 
-// Get all customer reviews for a specific Product
 export const getProductReviews = async (req: Request, res: Response): Promise<void> => {
   try {
     const { productId } = req.params;
@@ -106,7 +100,6 @@ export const getProductReviews = async (req: Request, res: Response): Promise<vo
   }
 };
 
-// Create or Update a Delivery Executive Review by Customer
 export const createDeliveryReview = async (req: Request, res: Response): Promise<void> => {
   try {
     const { deliveryExecutiveId } = req.params;
@@ -145,10 +138,8 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
       return;
     }
 
-    // A rating of below 3 indicates a complaint automatically
     const isComplaint = rating < 3;
 
-    // Use default feedback description if not provided or empty
     let finalFeedback = feedback;
     if (!finalFeedback || finalFeedback.trim() === '') {
       switch (rating) {
@@ -173,14 +164,12 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
       }
     }
 
-    // Save review uniquely per order
     const updatedReview = await DeliveryReview.findOneAndUpdate(
       { order: orderId },
       { deliveryExecutive: deliveryExecutiveId, user: userId, rating, feedback: finalFeedback, isComplaint },
       { new: true, upsert: true }
     );
 
-    // Recalculate average rating (all reviews) and complaint count (rating < 3) for delivery executive
     const allReviews = await DeliveryReview.find({ deliveryExecutive: deliveryExecutiveId });
     const allCount = allReviews.length;
     const allRateSum = allReviews.reduce((sum, item) => sum + item.rating, 0);
@@ -188,14 +177,12 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
 
     const complaintCount = await DeliveryReview.countDocuments({ deliveryExecutive: deliveryExecutiveId, rating: { $lt: 3 } });
 
-    // Update User model (rate = overall average, count = complaint count)
     executive.rating = {
       rate: overallRate,
       count: complaintCount,
     };
     await executive.save();
 
-    // Mark order as rated for delivery partner feedback
     await Order.findByIdAndUpdate(orderId, { isDeliveryRated: true });
 
     res.status(200).json({
@@ -215,7 +202,6 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
   }
 };
 
-// Admin: Get all delivery reviews / complaints
 export const adminGetDeliveryReviews = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {

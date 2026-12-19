@@ -42,6 +42,7 @@ import ComboDeals from './Pages/Customer/ComboDeals'
 import AdminAuth from './Pages/Admin/AdminAuth'
 import SystemStats from './Pages/Admin/SystemStats'
 import InquiriesManagement from './Pages/Admin/InquiriesManagement'
+import DatabaseBackup from './Pages/Admin/DatabaseBackup'
 
 
 const AppContent: React.FC = () => {
@@ -72,6 +73,7 @@ const AppContent: React.FC = () => {
           <Route path='/admin/giftcards' element={<GiftCardsManagement />} />
           <Route path='/admin/profilepage' element={<ProfilePage />} />
           <Route path='/admin/systemstats' element={<SystemStats />} />
+          <Route path='/admin/backup' element={<DatabaseBackup />} />
           <Route path='/auth/callback' element={<GoogleCallback />} />
           <Route path="*" element={<Navigate to="/admin/home" replace />} />
         </Routes>

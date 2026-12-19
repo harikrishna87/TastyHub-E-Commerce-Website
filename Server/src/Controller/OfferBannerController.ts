@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import OfferBanner from "../Models/OfferBanner";
 
-// Default preset banner slides for automatic database seeding
 const defaultBanners = [
   {
     title: "Royal Biryani Feast",
@@ -45,14 +44,10 @@ const defaultBanners = [
   }
 ];
 
-// @desc    Get all active banners (seeds defaults if empty)
-// @route   GET /api/offers
-// @access  Public
 export const getAllBanners = async (req: Request, res: Response) => {
   try {
     let banners = await OfferBanner.find({});
-    
-    // Check if the database has old placeholder banners and upgrade them
+
     const hasOldBanners = banners.some(
       (b) =>
         b.title === "Flat 50% Off On First Order" ||
@@ -60,7 +55,6 @@ export const getAllBanners = async (req: Request, res: Response) => {
         b.image.includes("unsplash.com")
     );
 
-    // Automatic DB Seeding & Upgrade
     if (banners.length === 0 || hasOldBanners) {
       console.log("🌱 Resetting and seeding new custom gourmet banners...");
       await OfferBanner.deleteMany({});
@@ -81,9 +75,6 @@ export const getAllBanners = async (req: Request, res: Response) => {
   }
 };
 
-// @desc    Create a new offer banner
-// @route   POST /api/offers
-// @access  Private/Admin
 export const createBanner = async (req: Request, res: Response) => {
   try {
     const { title, subtitle, image, linkCategory, discountText, isActive } = req.body;
@@ -117,9 +108,6 @@ export const createBanner = async (req: Request, res: Response) => {
   }
 };
 
-// @desc    Update an offer banner
-// @route   PUT /api/offers/:id
-// @access  Private/Admin
 export const updateBanner = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
@@ -150,9 +138,6 @@ export const updateBanner = async (req: Request, res: Response) => {
   }
 };
 
-// @desc    Delete an offer banner
-// @route   DELETE /api/offers/:id
-// @access  Private/Admin
 export const deleteBanner = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;

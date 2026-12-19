@@ -23,7 +23,7 @@ const sendToken = (user: IUser, statusCode: number, res: Response, rememberMe: b
 
   if (rememberMe) {
     const cookieExpireDays = Number(process.env.COOKIE_EXPIRE) || 7;
-    options.expires = new Date(Date.now() + cookieExpireDays * 24 * 60 * 60 * 1000); // Access token cookie expiration based on COOKIE_EXPIRE
+    options.expires = new Date(Date.now() + cookieExpireDays * 24 * 60 * 60 * 1000);
   }
 
   res
@@ -39,7 +39,7 @@ const sendToken = (user: IUser, statusCode: number, res: Response, rememberMe: b
         walletBalance: user.walletBalance,
       },
       token,
-      rememberToken, // Fallback for clients blocking cross-origin third-party cookies
+      rememberToken,
     });
 };
 

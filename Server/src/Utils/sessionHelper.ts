@@ -5,11 +5,11 @@ import mongoose from 'mongoose';
 
 export const createUserSession = async (userId: mongoose.Types.ObjectId, req: Request, res: Response, rememberMe: boolean = true): Promise<string | undefined> => {
   try {
-    // Delete any existing session for the user first to keep DB clean
+
     await UserSession.deleteMany({ user: userId });
 
     if (!rememberMe) {
-      // Clear remember_me cookie if rememberMe is unchecked
+
       const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
       const secure = process.env.NODE_ENV === 'production' || isSecure;
       res.cookie('tastyhub_remember_me', 'none', {
@@ -21,18 +21,14 @@ export const createUserSession = async (userId: mongoose.Types.ObjectId, req: Re
       return undefined;
     }
 
-    // Generate a secure random token
     const rememberToken = crypto.randomBytes(40).toString('hex');
-    
-    // Set expiration based on COOKIE_EXPIRE environment variable (default 365 days)
+
     const cookieExpireDays = Number(process.env.COOKIE_EXPIRE) || 365;
     const expiresAt = new Date(Date.now() + cookieExpireDays * 24 * 60 * 60 * 1000);
-    
-    // Extract client IP address and User-Agent
+
     const ipAddress = (req.headers['x-forwarded-for'] as string || req.socket.remoteAddress || req.ip || '').split(',')[0].trim();
     const userAgent = req.headers['user-agent'] || '';
 
-    // Save to database
     await UserSession.create({
       user: userId,
       rememberToken,
@@ -41,8 +37,7 @@ export const createUserSession = async (userId: mongoose.Types.ObjectId, req: Re
       expiresAt,
       rememberMe: true
     });
-    
-    // Set HttpOnly cookie
+
     const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
     const secure = process.env.NODE_ENV === 'production' || isSecure;
     const cookieOptions = {
@@ -51,7 +46,7 @@ export const createUserSession = async (userId: mongoose.Types.ObjectId, req: Re
       secure: secure,
       sameSite: (secure ? 'none' : 'lax') as any,
     };
-    
+
     res.cookie('tastyhub_remember_me', rememberToken, cookieOptions);
     return rememberToken;
   } catch (error) {

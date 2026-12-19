@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import Restaurant from "../Models/Restaurant";
 
-// Default preset restaurants for automatic database seeding
 const defaultRestaurants = [
   {
     name: 'Biryani Palace',
@@ -109,20 +108,16 @@ const defaultRestaurants = [
   }
 ];
 
-// @desc    Get all restaurants (seeds defaults if empty)
-// @route   GET /api/restaurants
-// @access  Public
 export const getAllRestaurants = async (req: Request, res: Response) => {
   try {
-    // Database correction check for Ice Cream image
+
     await Restaurant.updateMany(
       { name: 'Ice Cream Paradise', image: { $ne: 'https://images.unsplash.com/photo-1576506295286-5cda18df43e7?w=600&auto=format&fit=crop&q=80' } },
       { image: 'https://images.unsplash.com/photo-1576506295286-5cda18df43e7?w=600&auto=format&fit=crop&q=80' }
     );
 
     let restaurants = await Restaurant.find({});
-    
-    // Automatic DB Seeding
+
     if (restaurants.length === 0) {
       console.log("🌱 Database is empty of restaurants. Seeding defaults...");
       await Restaurant.insertMany(defaultRestaurants);
@@ -142,9 +137,6 @@ export const getAllRestaurants = async (req: Request, res: Response) => {
   }
 };
 
-// @desc    Create a new restaurant
-// @route   POST /api/restaurants
-// @access  Private/Admin
 export const createRestaurant = async (req: Request, res: Response) => {
   try {
     const {
@@ -195,9 +187,6 @@ export const createRestaurant = async (req: Request, res: Response) => {
   }
 };
 
-// @desc    Update a restaurant
-// @route   PUT /api/restaurants/:id
-// @access  Private/Admin
 export const updateRestaurant = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
@@ -212,8 +201,7 @@ export const updateRestaurant = async (req: Request, res: Response) => {
 
     const { cuisines } = req.body;
     const updateData = { ...req.body };
-    
-    // Correctly process cuisines array if it's sent as a comma separated string
+
     if (cuisines && typeof cuisines === 'string') {
       updateData.cuisines = cuisines.split(',').map((c: string) => c.trim());
     }
@@ -236,9 +224,6 @@ export const updateRestaurant = async (req: Request, res: Response) => {
   }
 };
 
-// @desc    Delete a restaurant
-// @route   DELETE /api/restaurants/:id
-// @access  Private/Admin
 export const deleteRestaurant = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;

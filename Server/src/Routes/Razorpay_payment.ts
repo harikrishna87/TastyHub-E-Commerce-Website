@@ -15,7 +15,7 @@ const Process_Payment = async (req: Request, res: Response): Promise<void> => {
   try {
     const { amount } = req.body;
 
-    // ✅ Validate and convert safely
+
     const amountValue = Number(amount);
     if (!amountValue || isNaN(amountValue)) {
       res.status(400).json({ success: false, message: "Invalid or missing amount" });

@@ -50,8 +50,7 @@ class MetricsTracker {
     ip: string
   ): void {
     this.totalRequests++;
-    
-    // Status code class classification
+
     const codeClass = `${Math.floor(statusCode / 100)}xx`;
     if (codeClass in this.statusCodes) {
       this.statusCodes[codeClass]++;
@@ -59,12 +58,10 @@ class MetricsTracker {
       this.statusCodes[codeClass] = 1;
     }
 
-    // Response times
     this.totalResponseTime += responseTime;
     if (responseTime < this.minResponseTime) this.minResponseTime = responseTime;
     if (responseTime > this.maxResponseTime) this.maxResponseTime = responseTime;
 
-    // Endpoint aggregation (using routePattern like GET /api/products/:id to prevent cardinality explosion)
     const endpointKey = `${method.toUpperCase()} ${routePattern}`;
     const isError = statusCode >= 400;
 
@@ -87,7 +84,6 @@ class MetricsTracker {
     if (responseTime < endpoint.minTime) endpoint.minTime = responseTime;
     if (responseTime > endpoint.maxTime) endpoint.maxTime = responseTime;
 
-    // Add to recent requests
     const newRequest: RecentRequest = {
       id: Math.random().toString(36).substring(2, 9),
       method,

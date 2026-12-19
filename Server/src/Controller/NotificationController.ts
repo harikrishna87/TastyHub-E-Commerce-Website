@@ -208,7 +208,7 @@ const sendScheduledDealsNotifications = async () => {
     let title = fallbackTitle;
     let body = fallbackMessage;
 
-    // Try to generate dynamic message using Gemini
+
     try {
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') {

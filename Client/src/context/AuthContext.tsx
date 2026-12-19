@@ -66,14 +66,14 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       localStorage.removeItem('user');
       localStorage.removeItem('token');
-      // Keep remember_token and remember_me_flag so returning users are greeted with the Welcome Back card
-      // localStorage.removeItem('remember_token');
-      // localStorage.removeItem('remember_me_flag');
+
+
+
 
       sessionStorage.removeItem('user');
       sessionStorage.removeItem('token');
-      // sessionStorage.removeItem('remember_token');
-      // sessionStorage.removeItem('remember_me_flag');
+
+
 
       localStorage.setItem('logout_intentional', 'true');
     } catch (e) {
@@ -97,8 +97,8 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const userData: IUser = JSON.parse(storedUser);
         const decodedToken: any = jwtDecode(storedToken);
 
-        // If access token is completely expired, log out.
-        // Since token is now valid for 365 days, this is just a safety check.
+
+
         if (decodedToken.exp * 1000 < Date.now()) {
           console.warn('Access token expired.');
           logout();
@@ -120,7 +120,7 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     loadUserFromStorage();
   }, [loadUserFromStorage]);
 
-  // Sync profile details silently on mount to refresh stale data (e.g. uploaded avatars)
+
   useEffect(() => {
     const syncLatestProfile = async () => {
       const storedToken = localStorage.getItem('token') || sessionStorage.getItem('token');

@@ -33,7 +33,7 @@ const UserSessionSchema = new Schema<IUserSession>({
   expiresAt: {
     type: Date,
     required: true,
-    index: { expires: 0 } // TTL index: auto-delete document when expired
+    index: { expires: 0 } 
   }
 }, { timestamps: true });
 

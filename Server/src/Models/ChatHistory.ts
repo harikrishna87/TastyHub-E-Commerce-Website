@@ -35,7 +35,7 @@ const ChatHistorySchema = new Schema<IChatHistory>(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      unique: true, // One history document per user
+      unique: true,
     },
     messages: {
       type: [ChatMessageSchema],

@@ -358,7 +358,7 @@ const googleAuth = async (req: Request, res: Response): Promise<void> => {
       googleId = payload.sub;
 
     } else if (credential) {
-      // Handle ID token flow (popup mode)
+
       const ticket = await googleClient.verifyIdToken({
         idToken: credential,
         audience: process.env.GOOGLE_LOGIN_CLIENT_ID,
@@ -376,7 +376,7 @@ const googleAuth = async (req: Request, res: Response): Promise<void> => {
       googleId = payload.sub;
 
     } else if (accessToken) {
-      // Handle access token flow
+
       const userInfoResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
@@ -528,7 +528,7 @@ const resendOTP = async (req: Request, res: Response, next: NextFunction): Promi
 
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    
+
     storedData.otp = otp;
     storedData.expiresAt = expiresAt;
     await storedData.save();
@@ -584,14 +584,10 @@ const login = async (req: Request, res: Response, next: NextFunction): Promise<v
 
 const logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    // We preserve the remember_me session cookie and DB record on logout
-    // so that the "Welcome Back" profile card displays on the login screen.
-    /*
-    const rememberToken = req.cookies.tastyhub_remember_me;
-    if (rememberToken && rememberToken !== 'none') {
-      await clearUserSession(rememberToken, res);
-    }
-    */
+
+
+
+
 
     let token: string | undefined;
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -1223,7 +1219,7 @@ const getLastLogin = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
-    // IP/User-Agent verification to prevent session hijacking
+
     const currentIp = (req.headers['x-forwarded-for'] as string || req.socket.remoteAddress || req.ip || '').split(',')[0].trim();
     const currentUA = req.headers['user-agent'] || '';
 
@@ -1275,7 +1271,7 @@ const continueLogin = async (req: Request, res: Response, next: NextFunction): P
       return;
     }
 
-    // IP/User-Agent verification to prevent session hijacking
+
     const currentIp = (req.headers['x-forwarded-for'] as string || req.socket.remoteAddress || req.ip || '').split(',')[0].trim();
     const currentUA = req.headers['user-agent'] || '';
 
@@ -1290,10 +1286,10 @@ const continueLogin = async (req: Request, res: Response, next: NextFunction): P
       return;
     }
 
-    // Refresh the remember session to extend validity
+
     const newRememberToken = await createUserSession(user._id, req, res, session.rememberMe !== false);
 
-    // Login user by sending JWT token
+
     sendToken(user, 200, res, session.rememberMe !== false, newRememberToken);
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });

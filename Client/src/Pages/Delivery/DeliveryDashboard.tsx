@@ -258,7 +258,6 @@ const customStyles = `
     padding-top: 1rem;
   }
   
-  /* Custom sequential stepper styles */
   .workflow-stepper {
     display: flex;
     justify-content: space-between;

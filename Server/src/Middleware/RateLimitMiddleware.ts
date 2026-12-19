@@ -30,27 +30,25 @@ const createStore = (prefix: string) => {
       authSource: "admin",
     });
   } else {
-    return undefined; // Falls back to default memory store
+    return undefined;
   }
 };
 
-// General API requests limiter (e.g. browsing, adding to cart, fetching products)
 export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: process.env.NODE_ENV === "production" ? 200 : 2000, // Increase limit in development to support live dashboard polling
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === "production" ? 200 : 2000,
   message: {
     success: false,
     message: "Too many requests from this IP. Please try again after 15 minutes."
   },
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+  standardHeaders: true,
+  legacyHeaders: false,
   store: createStore("api"),
 });
 
-// Strict rate limiter for sensitive routes (e.g. login, register, password reset, OTP requests)
 export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 15, // Limit each IP to 15 requests per 15 minutes
+  windowMs: 15 * 60 * 1000,
+  max: 15,
   message: {
     success: false,
     message: "Too many authentication or OTP requests. Please try again after 15 minutes."

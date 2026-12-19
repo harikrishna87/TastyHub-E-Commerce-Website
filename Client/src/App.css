@@ -304,7 +304,7 @@ body, body * {
   font-family: "Times New Roman", Times, serif !important;
 }
 
-/* Force PrimeIcons to use their correct icon font-family and override the global Times New Roman pseudo-element rule */
+
 .pi,
 .pi::before,
 .pi::after {
@@ -319,7 +319,7 @@ body, body * {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Premium Custom UI Dropdown Styles for SELECT & PrimeReact Dropdowns */
+
 select,
 .p-dropdown {
   padding: 0.55rem 2.2rem 0.55rem 0.85rem !important;
@@ -364,7 +364,7 @@ select:disabled,
   border-color: #e2e8f0 !important;
 }
 
-/* Remove default focus and hover outline styling on admin interactive elements */
+
 *:focus,
 *:focus-visible,
 .p-inputtext:focus,
@@ -375,7 +375,7 @@ select:disabled,
   box-shadow: none !important;
 }
 
-/* Style internal elements of PrimeReact Dropdown for unified look */
+
 .p-dropdown .p-dropdown-label {
   padding: 0 !important;
   font-weight: 600 !important;
@@ -384,10 +384,10 @@ select:disabled,
 }
 
 .p-dropdown .p-dropdown-trigger {
-  display: none !important; /* Hide PrimeReact's default trigger since we use our custom background-image SVG chevron */
+  display: none !important; 
 }
 
-/* Dropdown option items panel */
+
 .p-dropdown-panel {
   border-radius: 12px !important;
   background: #ffffff !important;
@@ -411,7 +411,7 @@ select:disabled,
   color: #22c55e !important;
 }
 
-/* Sidebar Logout Button Hover Micro-Transitions */
+
 .admin-logout-btn {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
   justify-content: flex-start !important;
@@ -420,7 +420,7 @@ select:disabled,
 .admin-logout-btn:hover {
   background-color: #fef2f2 !important;
   color: #dc2626 !important;
-  padding-left: 1.25rem !important; /* smooth indent transition */
+  padding-left: 1.25rem !important; 
   box-shadow: 0 4px 12px rgba(239, 68, 68, 0.05) !important;
 }
 
@@ -430,7 +430,7 @@ select:disabled,
   transition: transform 0.3s ease !important;
 }
 
-/* Premium Notification Card Spacing & Hover Styles */
+
 .notification-item {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
@@ -442,7 +442,7 @@ select:disabled,
 }
 
 
-/* Glassmorphic Loader Backdrop (Replaces dark/black loading masks globally) */
+
 .p-datatable-loading-overlay,
 .p-component-overlay,
 .p-blockui-box,
@@ -453,14 +453,14 @@ select:disabled,
   -webkit-backdrop-filter: blur(4px) !important;
 }
 
-/* Align icons and text in all buttons with a 4px gap */
+
 button,
 .p-button,
 .ant-btn {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 4px !important; /* side by side with 3-5px gap */
+  gap: 4px !important; 
   vertical-align: middle !important;
 }
 
@@ -473,12 +473,12 @@ button,
   flex: none !important;
 }
 
-/* Premium Modals: 20px border radius, clear all-side borders, and hidden vertical scrolling */
+
 .p-dialog,
 .ant-modal-content {
   border-radius: 20px !important;
   overflow: hidden !important;
-  border: 1px solid #cbd5e1 !important; /* show all sides of borders */
+  border: 1px solid #cbd5e1 !important; 
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
 }
 
@@ -491,9 +491,9 @@ button,
 
 .p-dialog .p-dialog-content,
 .ant-modal-body {
-  overflow-y: auto !important; /* Allow scroll */
-  scrollbar-width: none !important; /* Firefox */
-  -ms-overflow-style: none !important;  /* IE and Edge */
+  overflow-y: auto !important; 
+  scrollbar-width: none !important; 
+  -ms-overflow-style: none !important;  
   border-bottom-left-radius: 20px !important;
   border-bottom-right-radius: 20px !important;
   padding: 1.5rem !important;
@@ -501,7 +501,7 @@ button,
 
 .p-dialog .p-dialog-content::-webkit-scrollbar,
 .ant-modal-body::-webkit-scrollbar {
-  display: none !important; /* Safari, Chrome, Opera */
+  display: none !important; 
 }
 
 .p-dialog .p-dialog-footer,
@@ -512,9 +512,9 @@ button,
   padding: 1rem 1.5rem !important;
 }
 
-/* ---------------------------------------------------- */
-/* CUSTOM STACKED-CARD 3D TOAST NOTIFICATIONS (STACKED DECK STYLE) */
-/* ---------------------------------------------------- */
+
+
+
 
 .p-toast {
   opacity: 1 !important;
@@ -566,7 +566,7 @@ button,
   align-self: center !important;
 }
 
-/* Success Card stack (Green base, blue and pink stacked layers) */
+
 .p-toast-message.p-toast-message-success {
   background: #e6f7ed !important;
   border: 1px solid #b7eb8f !important;
@@ -584,7 +584,7 @@ button,
   color: #2b5c2d !important;
 }
 
-/* Info Card stack (Blue base, teal and purple stacked layers) */
+
 .p-toast-message.p-toast-message-info {
   background: #e6f7ff !important;
   border: 1px solid #91d5ff !important;
@@ -602,7 +602,7 @@ button,
   color: #003a8c !important;
 }
 
-/* Warning Card stack (Yellow base, orange and red stacked layers) */
+
 .p-toast-message.p-toast-message-warn {
   background: #fffbe6 !important;
   border: 1px solid #ffe58f !important;
@@ -620,7 +620,7 @@ button,
   color: #8c5000 !important;
 }
 
-/* Error Card stack (Red base, purple and pink stacked layers) */
+
 .p-toast-message.p-toast-message-error {
   background: #fff1f0 !important;
   border: 1px solid #ffa39e !important;
@@ -638,7 +638,7 @@ button,
   color: #820014 !important;
 }
 
-/* Style and Position Ant Design Messages in Top-Right */
+
 .ant-message {
   left: auto !important;
   right: 10px !important;
@@ -672,7 +672,7 @@ button,
   font-weight: 600 !important;
 }
 
-/* Hide scrollbar class utility */
+
 .hide-scrollbar::-webkit-scrollbar {
   display: none !important;
 }
@@ -681,18 +681,17 @@ button,
   scrollbar-width: none !important;
 }
 
-/* ==========================================================================
-   TastyHub E-Commerce Global Responsiveness Stylesheet
-   ========================================================================== */
 
-/* PrimeReact Dialog Responsive Adaptations */
+
+
+
 .p-dialog {
   max-width: 95vw !important;
 }
 
-/* 1. Desktop & Small Laptop Layouts (<= 1024px) */
+
 @media (max-width: 1024px) {
-  /* Cart Page layout modifications */
+
   .cart-main-grid {
     flex-direction: column !important;
     gap: 1.5rem !important;
@@ -707,7 +706,7 @@ button,
     width: 100% !important;
   }
 
-  /* Checkout Page layout modifications */
+
   .checkout-main-grid {
     grid-template-columns: 1fr !important;
     gap: 1.5rem !important;
@@ -719,16 +718,16 @@ button,
   }
 }
 
-/* 2. Tablet & Mobile Layouts (<= 768px) */
+
 @media (max-width: 768px) {
-  /* Global containers spacing */
+
   .cart-container,
   .checkout-container {
     padding: 1rem 4% !important;
     gap: 1.25rem !important;
   }
 
-  /* Cart Page compacting cards */
+
   .cart-items-column {
     grid-template-columns: 1fr !important;
   }
@@ -741,7 +740,7 @@ button,
     height: 70px !important;
   }
 
-  /* Profile page responsive layout overrides */
+
   .profile-security-sidebar {
     border-left: none !important;
     padding-left: 0 !important;
@@ -752,7 +751,7 @@ button,
   }
 }
 
-/* 3. Small Mobile Devices (<= 480px) */
+
 @media (max-width: 480px) {
   .cart-container h1,
   .checkout-container h1 {
@@ -763,7 +762,7 @@ button,
     font-size: 0.85rem !important;
   }
 
-  /* Micro adjustments for elements inside cards */
+
   .cart-item-card {
     flex-direction: column !important;
     align-items: flex-start !important;
@@ -773,8 +772,8 @@ button,
     height: 140px !important;
     border-radius: 8px !important;
   }
-  
-  /* Buttons and dialog footer actions on micro screens */
+
+
   .p-dialog-footer div {
     flex-direction: column !important;
     gap: 0.5rem !important;
@@ -785,12 +784,12 @@ button,
   }
 }
 
-/* Ensure PrimeReact Toast overlays always appear at the top above dialog overlays */
+
 .p-toast {
   z-index: 9999 !important;
 }
 
-/* Align all icons vertically with baseline text except in navbar, admin, and delivery layouts */
+
 .customer-content-wrapper .pi,
 footer .pi {
   vertical-align: middle !important;
@@ -798,7 +797,7 @@ footer .pi {
   top: -1px !important;
 }
 
-/* Reset baseline adjustment for buttons since they are aligned with flexbox center */
+
 .customer-content-wrapper button .pi,
 .customer-content-wrapper .p-button .pi,
 .customer-content-wrapper .ant-btn .pi,

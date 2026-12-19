@@ -10,8 +10,6 @@ import EmailService from '../Utils/EmailService';
 import { Types } from 'mongoose';
 import crypto from 'crypto';
 
-// --- COUPON ANNOUNCEMENTS ---
-
 export const adminCreateCoupon = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -62,12 +60,11 @@ export const getAnnouncements = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    // Find active coupons that are announcements and have not expired
     const activeCoupons = await Coupon.find({
       isActive: true,
       isAnnouncement: true,
       expiryDate: { $gt: new Date() },
-      _id: { $nin: user.accessedCoupons || [] } // Exclude coupons user already accessed in this session
+      _id: { $nin: user.accessedCoupons || [] } 
     });
 
     res.status(200).json({
@@ -100,7 +97,6 @@ export const accessAnnouncement = async (req: Request, res: Response): Promise<v
       return;
     }
 
-    // Add coupon ID to user's accessedCoupons array
     await User.findByIdAndUpdate(userId, {
       $addToSet: { accessedCoupons: coupon._id }
     });
@@ -113,8 +109,6 @@ export const accessAnnouncement = async (req: Request, res: Response): Promise<v
     res.status(500).json({ success: false, message: error.message });
   }
 };
-
-// --- DYNAMIC DISCOUNTS ---
 
 export const adminCreateDiscount = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -148,8 +142,6 @@ export const adminCreateDiscount = async (req: Request, res: Response): Promise<
   }
 };
 
-// --- COMBO DEALS ---
-
 export const adminCreateComboDeal = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -164,7 +156,6 @@ export const adminCreateComboDeal = async (req: Request, res: Response): Promise
       return;
     }
 
-    // Validate that all products exist
     for (const prodId of products) {
       if (!Types.ObjectId.isValid(prodId)) {
         res.status(400).json({ success: false, message: `Invalid Product ID: ${prodId}` });
@@ -229,19 +220,16 @@ export const accessComboDeal = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    // Check expiration time
     if (new Date() > comboDeal.endTime) {
       res.status(400).json({ success: false, message: 'Combo Deal has expired' });
       return;
     }
 
-    // Check total limits
     if (comboDeal.timesAccessed >= comboDeal.totalLimit) {
       res.status(400).json({ success: false, message: 'Combo Deal access limit reached' });
       return;
     }
 
-    // Check if user already claimed this deal
     const alreadyAccessed = comboDeal.accessedUsers.includes(userId as Types.ObjectId);
     if (alreadyAccessed) {
       res.status(400).json({ success: false, message: 'You have already accessed/claimed this Combo Deal' });
@@ -257,8 +245,6 @@ export const accessComboDeal = async (req: Request, res: Response): Promise<void
     res.status(500).json({ success: false, message: error.message });
   }
 };
-
-// --- GIFT CARDS ---
 
 export const purchaseGiftCard = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -276,13 +262,12 @@ export const purchaseGiftCard = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    // Generate unique code GIFT-XXXX-YYYY
     const part1 = crypto.randomBytes(2).toString('hex').toUpperCase();
     const part2 = crypto.randomBytes(2).toString('hex').toUpperCase();
     const code = `GIFT-${part1}-${part2}`;
 
     const expiryDate = new Date();
-    expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Expiry in 1 year
+    expiryDate.setFullYear(expiryDate.getFullYear() + 1); 
 
     const giftCard = await GiftCard.create({
       code,
@@ -296,7 +281,6 @@ export const purchaseGiftCard = async (req: Request, res: Response): Promise<voi
 
     const user = await User.findById(userId);
 
-    // Send email with gift card code
     if (user) {
       await EmailService.sendGiftCardPurchase(user, giftCard);
     }
@@ -351,18 +335,15 @@ export const redeemGiftCard = async (req: Request, res: Response): Promise<void>
 
     const giftAmount = giftCard.balance;
 
-    // Credit user's walletBalance
     user.walletBalance = (user.walletBalance || 0) + giftAmount;
     await user.save();
 
-    // Mark gift card redeemed and set new owner (the redeemer)
     giftCard.balance = 0;
     giftCard.isActive = false;
     giftCard.owner = new Types.ObjectId(userId as string);
     giftCard.redeemedToWallet = true;
     await giftCard.save();
 
-    // Record Transaction
     await Transaction.create({
       user: userId,
       type: 'Credit',
@@ -370,7 +351,6 @@ export const redeemGiftCard = async (req: Request, res: Response): Promise<void>
       description: `Redeemed Gift Card ${giftCard.code} to Wallet`
     });
 
-    // Send notification email
     await EmailService.sendGiftCardRedeem(user, giftCard);
 
     res.status(200).json({
@@ -452,7 +432,6 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
       return;
     }
 
-    // Determine the recipient user
     let recipientUser: any = null;
 
     if (giftCard.recipientEmail) {
@@ -465,7 +444,7 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
         return;
       }
     } else {
-      // If no recipient email, redeem to the owner (the purchaser/user who currently holds it)
+
       recipientUser = await User.findById(giftCard.owner);
       if (!recipientUser) {
         res.status(404).json({ success: false, message: 'Owner user not found' });
@@ -475,18 +454,15 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
 
     const giftAmount = giftCard.balance;
 
-    // Credit recipient's walletBalance
     recipientUser.walletBalance = (recipientUser.walletBalance || 0) + giftAmount;
     await recipientUser.save();
 
-    // Mark gift card redeemed and set new owner (the redeemer)
     giftCard.balance = 0;
     giftCard.isActive = false;
     giftCard.owner = recipientUser._id as Types.ObjectId;
     giftCard.redeemedToWallet = true;
     await giftCard.save();
 
-    // Record Transaction
     await Transaction.create({
       user: recipientUser._id,
       type: 'Credit',
@@ -494,7 +470,6 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
       description: `Redeemed Gift Card ${giftCard.code} to Wallet (Processed by Admin)`
     });
 
-    // Send notification email
     await EmailService.sendGiftCardRedeem(recipientUser, giftCard);
 
     res.status(200).json({
@@ -568,7 +543,6 @@ export const getCouponByCode = async (req: Request, res: Response): Promise<void
   }
 };
 
-// Fetch active coupons publicly
 export const getActiveCoupons = async (req: Request, res: Response): Promise<void> => {
   try {
     const activeCoupons = await Coupon.find({
@@ -585,7 +559,6 @@ export const getActiveCoupons = async (req: Request, res: Response): Promise<voi
   }
 };
 
-// Admin fetches all coupons
 export const adminGetCoupons = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -599,7 +572,6 @@ export const adminGetCoupons = async (req: Request, res: Response): Promise<void
   }
 };
 
-// Admin deletes a coupon by ID
 export const adminDeleteCoupon = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -618,7 +590,6 @@ export const adminDeleteCoupon = async (req: Request, res: Response): Promise<vo
   }
 };
 
-// Admin fetches all discounts
 export const adminGetDiscounts = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -632,7 +603,6 @@ export const adminGetDiscounts = async (req: Request, res: Response): Promise<vo
   }
 };
 
-// Admin deletes a discount by ID
 export const adminDeleteDiscount = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -669,7 +639,4 @@ export const getMyTransactions = async (req: Request, res: Response): Promise<vo
     res.status(500).json({ success: false, message: error.message });
   }
 };
-
-
-
 

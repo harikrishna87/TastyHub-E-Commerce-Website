@@ -10,8 +10,6 @@ import jwt from 'jsonwebtoken';
 import User from '../Models/Users';
 import ChatHistory from '../Models/ChatHistory';
 
-// Instantiate the Google Gemini API client
-// We initialize it inside the request or globally, using the environment variable
 const getGeminiClient = () => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') {
@@ -20,7 +18,6 @@ const getGeminiClient = () => {
   return new GoogleGenAI({ apiKey });
 };
 
-// Helper function to extract user if token exists (without forcing 401 error)
 const getOptionalUser = async (req: Request) => {
   let token: string | undefined;
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -47,7 +44,6 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
-    // 1. Initialize Gemini Client
     let ai;
     try {
       ai = getGeminiClient();
@@ -59,7 +55,6 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
-    // 2. Resolve optional logged-in user context
     const user = await getOptionalUser(req);
     let userContextText = 'The user is currently a Guest (Not Logged In). Invite them to log in if they ask for orders, wallet, or profile details.';
     let recentOrdersText = 'No orders available (Guest).';
@@ -69,7 +64,6 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
       const balance = user.walletBalance !== undefined && user.walletBalance !== null ? user.walletBalance : 0;
       userContextText = `User is Logged In:\n- Name: ${user.name}\n- Email: ${user.email}\n- Wallet Balance: ₹${balance.toFixed(2)}`;
 
-      // Fetch user's active cart
       const cart = await Cart.findOne({ user: user._id });
       if (cart && cart.items.length > 0) {
         activeCartText = cart.items.map(item => `- ${item.name} (${item.category}): Quantity: ${item.quantity}, Price: ₹${item.discount_price}`).join('\n');
@@ -77,7 +71,6 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
         activeCartText = 'Cart is currently empty.';
       }
 
-      // Fetch user's recent 5 orders
       const orders = await Order.find({ user: user._id }).sort({ createdAt: -1 }).limit(5);
       if (orders.length > 0) {
         recentOrdersText = orders.map(o => {
@@ -90,7 +83,6 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
       }
     }
 
-    // 3. Retrieve Context from Database
     const [products, coupons, combos, faqs] = await Promise.all([
       Product.find().select('title price category rating calories description ingredients'),
       Coupon.find({ isActive: true, expiryDate: { $gt: new Date() } }).select('code discountType discountValue minOrderAmount'),
@@ -98,19 +90,16 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
       FAQ.find().select('question answer category')
     ]);
 
-    // Format Products
     const productsContext = products.map(p => {
       const ratingVal = p.rating ? `${p.rating.rate}★ (${p.rating.count} ratings)` : '0★ (0 ratings)';
       const ingredStr = p.ingredients.length > 0 ? `Ingredients: ${p.ingredients.join(', ')}` : '';
       return `- **${p.title}** (${p.category}): Price: ₹${p.price}, Calories: ${p.calories}kcal. Rating: ${ratingVal}. Description: ${p.description}. ${ingredStr}`;
     }).join('\n');
 
-    // Format Coupons
     const couponsContext = coupons.length > 0
       ? coupons.map(c => `- Code: **${c.code}** | ${c.discountValue}${c.discountType === 'percentage' ? '%' : ' INR'} OFF | Min Order: ₹${c.minOrderAmount}`).join('\n')
       : 'No active general coupons available.';
 
-    // Format Combo Deals
     const combosContext = combos.length > 0
       ? combos.map((c: any) => {
           const comboItems = c.products.map((p: any) => p.title).join(' + ');
@@ -118,12 +107,10 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
         }).join('\n')
       : 'No active combo deals available.';
 
-    // Format FAQs
     const faqsContext = faqs.length > 0
       ? faqs.map(f => `[${f.category}] Q: ${f.question}\nA: ${f.answer}`).join('\n\n')
       : 'No dynamic FAQs retrieved.';
 
-    // 4. Construct System Instruction / System Prompt
     const systemPrompt = `You are Buddy, the premium customer service AI assistant for the TastyHub E-Commerce food ordering application.
 Your goal is to assist customers with ordering, restaurant menu recommendations, active discount coupons, checking order statuses, and answering policy queries.
 
@@ -163,11 +150,8 @@ ${faqsContext}
 8. **Unknowable Questions**: If a user asks a query that is not covered by the context (e.g., "Do you deliver to Mars?"), respond politely saying you don't have information on that and offer to connect them to support (support@tastyhub.com or +91 99887 76655).
 `;
 
-    // 5. Structure Chat History for Gemini API
-    // Gemini SDK expects: contents: [ { role: 'user'|'model', parts: [{ text: string }] } ]
     const contents: any[] = [];
 
-    // Map history to Gemini's format
     if (Array.isArray(history)) {
       history.forEach((h: any) => {
         if (h.role && h.parts && h.parts[0] && h.parts[0].text) {
@@ -184,13 +168,11 @@ ${faqsContext}
       });
     }
 
-    // Add current user message
     contents.push({
       role: 'user',
       parts: [{ text: message }],
     });
 
-    // 6. Request Completion from Gemini with Structured Output JSON schema
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
       contents,
@@ -250,7 +232,7 @@ ${faqsContext}
           if (!user) {
             replyText = "Please log in to your account first to add items to your cart! 🔐";
           } else {
-            // Find or create user's cart
+
             let cart = await Cart.findOne({ user: user._id });
             const addedItems: string[] = [];
             const existingItems: string[] = [];
@@ -258,7 +240,7 @@ ${faqsContext}
 
             for (const act of cartActions) {
               const { productName, quantity = 1 } = act;
-              // Find the product in MongoDB
+
               const foundProduct = await Product.findOne({ title: new RegExp('^' + productName.trim() + '$', 'i') });
 
               if (!foundProduct) {
@@ -294,7 +276,6 @@ ${faqsContext}
               addedToCart = true;
             }
 
-            // Construct unified user feedback
             const messagesList: string[] = [];
             if (addedItems.length > 0) {
               messagesList.push(`Added **${addedItems.join(', ')}** to your cart! 🛒`);
@@ -311,22 +292,19 @@ ${faqsContext}
       }
     } catch (parseError) {
       console.error('Error parsing structured response:', parseError, responseJsonStr);
-      // Fallback
+
       replyText = responseJsonStr;
     }
 
-    // Save messages to MongoDB ChatHistory collection if user is logged in (enforcing 24h timeline)
     if (user) {
       try {
         const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        
-        // 1. Remove messages older than 24 hours
+
         await ChatHistory.updateOne(
           { user: user._id },
           { $pull: { messages: { timestamp: { $lt: twentyFourHoursAgo } } } }
         );
 
-        // 2. Append new message pair
         await ChatHistory.findOneAndUpdate(
           { user: user._id },
           {
@@ -359,7 +337,6 @@ ${faqsContext}
   }
 };
 
-// Fetch user's persistent chat history from MongoDB (filtered for last 24 hours)
 export const getChatHistory = async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user?._id;
@@ -370,7 +347,6 @@ export const getChatHistory = async (req: Request, res: Response): Promise<void>
 
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    // Remove messages older than 24 hours on fetch
     await ChatHistory.updateOne(
       { user: userId },
       { $pull: { messages: { timestamp: { $lt: twentyFourHoursAgo } } } }
@@ -391,7 +367,6 @@ export const getChatHistory = async (req: Request, res: Response): Promise<void>
   }
 };
 
-// Clear user's persistent chat history from MongoDB
 export const clearChatHistory = async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user?._id;

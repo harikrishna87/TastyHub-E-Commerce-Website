@@ -108,7 +108,7 @@ const OrderStatusTracker: React.FC<OrderStatusTrackerProps> = ({ currentStatus }
         {steps.map((step, index) => {
           const isCompleted = index < currentIndex;
           const isActive = index === currentIndex;
-          
+
           let iconClass = step.icon;
           if (isCompleted) {
             iconClass = 'pi pi-check';
@@ -117,7 +117,7 @@ const OrderStatusTracker: React.FC<OrderStatusTrackerProps> = ({ currentStatus }
           } else if (isActive && (step.key === 'Out for Delivery' || step.key === 'Shipped')) {
             iconClass = 'pi pi-spin pi-spinner';
           }
-          
+
           return (
             <div key={step.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', zIndex: 2, flex: 1 }}>
               <div style={{
@@ -148,7 +148,7 @@ const OrderStatusTracker: React.FC<OrderStatusTrackerProps> = ({ currentStatus }
           );
         })}
       </div>
-      
+
       <div style={{ textAlign: 'center', marginTop: '20px', padding: '10px 14px', backgroundColor: 'white', borderRadius: '10px', border: '1.5px dashed #bbf7d0', boxShadow: '0 2px 10px rgba(0,0,0,0.01)' }}>
         <span style={{ color: '#16a34a', fontWeight: '700', fontSize: '13.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
           <i className={currentIndex < 5 ? "pi pi-spin pi-cog" : "pi pi-check-circle"} />
@@ -220,17 +220,15 @@ const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const toast = useRef<Toast>(null);
-  
+
   const [profileData, setProfileData] = useState<UserProfile | null>(null);
   const [imageUrl, setImageUrl] = useState<string>('');
   const [fetchLoading, setFetchLoading] = useState<boolean>(true);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [imageUploading, setImageUploading] = useState<boolean>(false);
 
-  // Tabs: 0 -> Order Details, 1 -> Gift Cards, 2 -> Coupons
   const [activeIndex, setActiveIndex] = useState<number>(0);
 
-  // Order filters and search
   const [orderFilter, setOrderFilter] = useState<'All' | 'Active' | 'Delivered' | 'Cancelled'>('All');
   const [orderSearch, setOrderSearch] = useState<string>('');
 
@@ -255,7 +253,6 @@ const ProfilePage: React.FC = () => {
 
   const [deletePassword, setDeletePassword] = useState<string>('');
 
-  // Admin store settings states
   const [storeName, setStoreName] = useState('TastyHub');
   const [storeStatus, setStoreStatus] = useState<'Open' | 'Closed'>('Open');
   const [freeDeliveryMin, setFreeDeliveryMin] = useState(500);
@@ -816,7 +813,7 @@ const ProfilePage: React.FC = () => {
 
   const handleConfirmCancelOrder = async () => {
     if (!orderToCancel) return;
-    
+
     const finalReason = cancelReasonOption === 'Other' ? cancelReasonCustomText : cancelReasonOption;
     if (!finalReason.trim()) {
       toast.current?.show({
@@ -826,7 +823,7 @@ const ProfilePage: React.FC = () => {
       });
       return;
     }
-    
+
     try {
       const token = authContext?.token || localStorage.getItem('token');
       const config = {
@@ -836,13 +833,13 @@ const ProfilePage: React.FC = () => {
         },
         withCredentials: true,
       };
-      
+
       const response = await axios.patch(
         `${backendUrl}/api/orders/${orderToCancel._id}/cancel`,
         { reason: finalReason },
         config
       );
-      
+
       if (response.data.success) {
         toast.current?.show({
           severity: 'success',
@@ -875,13 +872,13 @@ const ProfilePage: React.FC = () => {
         },
         withCredentials: true,
       };
-      
+
       const response = await axios.patch(
         `${backendUrl}/api/orders/${orderId}/retry`,
         {},
         config
       );
-      
+
       if (response.data.success) {
         toast.current?.show({
           severity: 'success',
@@ -912,7 +909,7 @@ const ProfilePage: React.FC = () => {
       if (response.data.success) {
         const allProducts = response.data.data;
         const initialReviews: { [productId: string]: { rating: number; review: string; name: string; image: string } } = {};
-        
+
         order.items?.forEach((item: any) => {
           const matchingProduct = allProducts.find(
             (p: any) => (p.title || p.name || '').toLowerCase() === (item.name || '').toLowerCase()
@@ -926,7 +923,7 @@ const ProfilePage: React.FC = () => {
             };
           }
         });
-        
+
         setProductReviews(initialReviews);
         setIsProductReviewVisible(true);
       } else {
@@ -1077,7 +1074,6 @@ const ProfilePage: React.FC = () => {
     textAlign: 'center' as const
   });
 
-  // Filtered orders memo
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
       if (orderFilter === 'Active') {
@@ -1122,7 +1118,6 @@ const ProfilePage: React.FC = () => {
 
   const hasAddress = Boolean(profileData?.shippingAddress && Object.values(profileData.shippingAddress).some(val => typeof val === 'string' && val.trim().length > 0));
 
-  // Admin View
   if (profileData?.role === 'admin') {
     return (
       <div className="profile-page-wrapper">
@@ -1193,7 +1188,6 @@ const ProfilePage: React.FC = () => {
           </form>
         </div>
 
-        {/* Password Modal */}
         <Dialog visible={showPasswordModal} onHide={() => setShowPasswordModal(false)} header={<div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><i className="pi pi-key" style={{ color: '#15803d' }}></i><span>Update Password</span></div>} style={{ width: '420px', maxWidth: '95vw' }} modal>
           <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}><label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Current Password *</label><InputText type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required style={styles.formInput} /></div>
@@ -1209,7 +1203,6 @@ const ProfilePage: React.FC = () => {
     );
   }
 
-  // Delivery Executive View
   if (profileData?.role === 'delivery_executive') {
     return (
       <div className="profile-page-wrapper">
@@ -1263,7 +1256,6 @@ const ProfilePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Password Modal */}
         <Dialog visible={showPasswordModal} onHide={() => setShowPasswordModal(false)} header={<div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><i className="pi pi-key" style={{ color: '#15803d' }}></i><span>Update Password</span></div>} style={{ width: '420px', maxWidth: '95vw' }} modal>
           <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}><label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Current Password *</label><InputText type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required style={styles.formInput} /></div>
@@ -1279,18 +1271,14 @@ const ProfilePage: React.FC = () => {
     );
   }
 
-  // ---------------- Customer / User Unified View (30% Sidebar on Left, 70% Tabs on Right) ----------------
   return (
     <div className="profile-page-wrapper">
       <Toast ref={toast} className="custom-toast" />
 
-      {/* Main 2-Column Responsive Layout */}
       <div className="profile-layout">
-        
-        {/* ================= LEFT SIDEBAR: 30% Personal Details ================= */}
+
         <aside className="profile-sidebar">
-          
-          {/* Card 1: User Identity & Account Card */}
+
           <div className="profile-hero-card">
             <div className="profile-hero-top">
               <div className="profile-avatar-wrapper" onClick={triggerFileSelect} title="Click to upload profile photo">
@@ -1330,7 +1318,6 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Change Password & Delete Account buttons inside this card */}
             <div className="profile-hero-actions">
               <Button
                 label="Change Password"
@@ -1349,7 +1336,6 @@ const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Card 2: Wallet Balance Widget */}
           <div className="profile-wallet-card">
             <div className="profile-wallet-header">
               <span className="profile-wallet-label">Dining Wallet</span>
@@ -1379,7 +1365,6 @@ const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Card 3: Default Shipping Address Card */}
           <div className="profile-card">
             <div className="profile-card-header">
               <div className="profile-card-header-left">
@@ -1412,7 +1397,7 @@ const ProfilePage: React.FC = () => {
               </div>
             ) : (
               <div className="profile-address-grid">
-                {/* First Row: Name and Contact */}
+
                 <div className="profile-address-item">
                   <i className="pi pi-user profile-address-item-icon" />
                   <div className="profile-address-item-content">
@@ -1429,7 +1414,6 @@ const ProfilePage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Second Row: Street Address */}
                 <div className="profile-address-item full-width">
                   <i className="pi pi-home profile-address-item-icon" />
                   <div className="profile-address-item-content">
@@ -1441,7 +1425,6 @@ const ProfilePage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Third Row: Location */}
                 <div className="profile-address-item full-width">
                   <i className="pi pi-map profile-address-item-icon" />
                   <div className="profile-address-item-content">
@@ -1457,10 +1440,8 @@ const ProfilePage: React.FC = () => {
 
         </aside>
 
-        {/* ================= RIGHT AREA: 70% Order Details, Giftcards, and Coupons ================= */}
         <main className="profile-main-content">
-          
-          {/* Segmented Tab Navigation Header */}
+
           <div className="profile-tabs-header">
             <button
               type="button"
@@ -1493,10 +1474,9 @@ const ProfilePage: React.FC = () => {
             </button>
           </div>
 
-          {/* TAB 0: ORDER DETAILS */}
           {activeIndex === 0 && (
             <div className="profile-tab-pane">
-              {/* Order Stats Overview */}
+
               <div className="profile-orders-stats">
                 <div className="profile-order-stat-card">
                   <div className="profile-order-stat-val">{orders.length}</div>
@@ -1522,7 +1502,6 @@ const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Filter and Search Bar */}
               <div className="profile-filter-bar">
                 <div className="profile-filter-chips">
                   {(['All', 'Active', 'Delivered', 'Cancelled'] as const).map(filter => (
@@ -1548,7 +1527,6 @@ const ProfilePage: React.FC = () => {
                 </IconField>
               </div>
 
-              {/* Empty States */}
               {filteredOrders.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '3.5rem 1rem', background: '#f8fafc', borderRadius: '12px', border: '1px dashed #cbd5e1' }}>
                   <i className="pi pi-shopping-bag" style={{ fontSize: '2.5rem', color: '#94a3b8', marginBottom: '1rem', display: 'block' }} />
@@ -1568,7 +1546,7 @@ const ProfilePage: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  {/* Desktop Orders DataTable - 5 Columns Occupying Full Space */}
+
                   <div className="profile-desktop-table">
                     <DataTable
                       value={filteredOrders}
@@ -1680,7 +1658,6 @@ const ProfilePage: React.FC = () => {
                     </DataTable>
                   </div>
 
-                  {/* Mobile Order Cards View (<= 768px) */}
                   <div className="profile-order-cards-mobile">
                     {filteredOrders.map(order => (
                       <div key={order._id} className="profile-order-card-item">
@@ -1713,7 +1690,6 @@ const ProfilePage: React.FC = () => {
                           <PrimeTag value={order.paymentMethod ? order.paymentMethod.toUpperCase() : 'COD'} severity="warning" style={{ fontSize: '0.7rem' }} />
                         </div>
 
-                        {/* Customer Ratings Display in Card (shown after customer provided rating) */}
                         {order.deliveryStatus === 'Delivered' && (order.isProductRated || (order.deliveryExecutive && order.isDeliveryRated)) && (
                           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', padding: '6px 0', borderTop: '1px dashed #f1f5f9' }}>
                             {order.isProductRated && (
@@ -1751,7 +1727,6 @@ const ProfilePage: React.FC = () => {
                             />
                           )}
 
-                          {/* Only show rating buttons before rating has been provided */}
                           {order.deliveryStatus === 'Delivered' && !order.isProductRated && (
                             <Button
                               label="Rate Food"
@@ -1784,10 +1759,9 @@ const ProfilePage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 1: GIFT CARDS */}
           {activeIndex === 1 && (
             <div className="profile-tab-pane">
-              {/* Top Action Banners */}
+
               <div className="profile-giftcards-hero">
                 <div className="profile-giftcard-banner">
                   <div>
@@ -1832,7 +1806,6 @@ const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Personal Gift Cards Log */}
               <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '1.5rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>Personal Gift Cards Log</h4>
@@ -1930,7 +1903,6 @@ const ProfilePage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 2: COUPONS */}
           {activeIndex === 2 && (
             <div className="profile-tab-pane">
               <div style={{ marginBottom: '1.5rem' }}>
@@ -1995,9 +1967,6 @@ const ProfilePage: React.FC = () => {
         </main>
       </div>
 
-      {/* ================= ALL MODALS & DIALOGS ================= */}
-
-      {/* 1. Order Items Details Modal & Invoice Receipt */}
       {selectedOrder && (
         <Dialog
           header={
@@ -2038,7 +2007,6 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Payment & Wallet Details Breakdown */}
             <div style={{ marginBottom: '1rem', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem', backgroundColor: '#f8fafc' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.65rem', color: '#15803d', fontWeight: 700, fontSize: '0.92rem' }}>
                 <i className="pi pi-credit-card" />
@@ -2074,16 +2042,15 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Customer Ratings Section in Items Modal */}
             {selectedOrder.deliveryStatus === 'Delivered' && (
               <div style={{ marginBottom: '1rem', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem', backgroundColor: '#ffffff' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#0f172a', fontWeight: 700, fontSize: '0.92rem', marginBottom: '0.65rem' }}>
                   <i className="pi pi-star" style={{ color: '#eab308' }} />
                   <span>Ratings & Customer Feedback</span>
                 </div>
-                
+
                 <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                  {/* Food Rating */}
+
                   <div style={{ flex: '1 1 200px' }}>
                     <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600, marginBottom: '3px' }}>Food Quality</span>
                     {selectedOrder.isProductRated ? (
@@ -2104,7 +2071,6 @@ const ProfilePage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Delivery Rating */}
                   {selectedOrder.deliveryExecutive && (
                     <div style={{ flex: '1 1 200px' }}>
                       <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600, marginBottom: '3px' }}>Delivery Partner</span>
@@ -2130,7 +2096,6 @@ const ProfilePage: React.FC = () => {
               </div>
             )}
 
-            {/* Ordered Items at Bottom in Card */}
             <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '1rem', backgroundColor: '#ffffff' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#15803d', fontWeight: 700, fontSize: '0.95rem' }}>
@@ -2158,7 +2123,6 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Hidden printable receipt for HTML2Canvas */}
             <div style={{ position: 'absolute', left: '-9999px', top: 0, zIndex: -1 }}>
               <div ref={receiptContentRef} style={{ width: '320px', padding: '20px', fontFamily: '"Courier New", Courier, monospace', fontSize: '12px', color: '#000', backgroundColor: '#fff' }}>
                 <div style={{ textAlign: 'center', marginBottom: '15px' }}>
@@ -2203,7 +2167,6 @@ const ProfilePage: React.FC = () => {
         </Dialog>
       )}
 
-      {/* 2. Order Delivery Progress Tracking Modal */}
       {selectedOrderForStatus && (
         <Dialog
           header={
@@ -2236,7 +2199,7 @@ const ProfilePage: React.FC = () => {
                     <p style={{ margin: '2px 0 0 0', fontSize: '0.8rem', color: '#b45309' }}>You can cancel this order and get a full refund before preparation begins.</p>
                   </div>
                 </div>
-                
+
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                   <CancelCountdown createdAt={selectedOrderForStatus.createdAt} onExpire={fetchOrdersList} />
                   <Button 
@@ -2249,7 +2212,7 @@ const ProfilePage: React.FC = () => {
                 </div>
               </div>
             )}
-            
+
             {selectedOrderForStatus.deliveryStatus === 'Pending' && 
              (Date.now() - new Date(selectedOrderForStatus.createdAt).getTime() >= 10 * 60 * 1000) && (
               <div style={{ background: 'linear-gradient(135deg, #fffbeb 0%, #fee2e2 100%)', border: '1px solid #fecaca', borderRadius: '14px', padding: '1.15rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -2262,7 +2225,7 @@ const ProfilePage: React.FC = () => {
                     <p style={{ margin: '2px 0 0 0', fontSize: '0.8rem', color: '#b91c1c' }}>No driver has claimed your delivery yet. You can retry the search.</p>
                   </div>
                 </div>
-                
+
                 <Button 
                   label="Try Again" 
                   icon="pi pi-refresh"
@@ -2273,7 +2236,7 @@ const ProfilePage: React.FC = () => {
                 />
               </div>
             )}
-            
+
             {selectedOrderForStatus.deliveryStatus === 'Cancelled' && (
               <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '14px', padding: '1.15rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <i className="pi pi-times-circle" style={{ fontSize: '1.8rem', color: '#ef4444' }} />
@@ -2285,7 +2248,7 @@ const ProfilePage: React.FC = () => {
                 </div>
               </div>
             )}
-            
+
             {selectedOrderForStatus.deliveryStatus === 'Refunded' && (
               <div style={{ background: '#eff6ff', border: '1px solid #93c5fd', borderRadius: '14px', padding: '1.15rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <i className="pi pi-undo" style={{ fontSize: '1.8rem', color: '#3b82f6' }} />
@@ -2303,7 +2266,6 @@ const ProfilePage: React.FC = () => {
         </Dialog>
       )}
 
-      {/* 3. Cancellation Reason Confirmation Dialog */}
       {orderToCancel && (
         <Dialog
           header={
@@ -2326,7 +2288,7 @@ const ProfilePage: React.FC = () => {
             <p style={{ margin: 0, fontSize: '0.88rem', color: '#4b5563', lineHeight: 1.5 }}>
               Please let us know why you are cancelling this order so we can improve your dining experience:
             </p>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#374151' }}>Cancellation Reason *</label>
               <Dropdown
@@ -2342,7 +2304,7 @@ const ProfilePage: React.FC = () => {
                 style={{ width: '100%', borderRadius: '8px' }}
               />
             </div>
-            
+
             {cancelReasonOption === 'Other' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#374151' }}>Custom Explanation *</label>
@@ -2359,7 +2321,6 @@ const ProfilePage: React.FC = () => {
         </Dialog>
       )}
 
-      {/* 4. Shipping Address Modal */}
       <Dialog
         visible={showAddressModal}
         onHide={() => setShowAddressModal(false)}
@@ -2411,7 +2372,6 @@ const ProfilePage: React.FC = () => {
         </form>
       </Dialog>
 
-      {/* 5. Password Update Modal */}
       <Dialog
         visible={showPasswordModal}
         onHide={() => setShowPasswordModal(false)}
@@ -2439,7 +2399,6 @@ const ProfilePage: React.FC = () => {
         </form>
       </Dialog>
 
-      {/* 6. Account Deletion Danger Modal */}
       <Dialog
         visible={showDeleteModal}
         onHide={() => setShowDeleteModal(false)}
@@ -2462,7 +2421,6 @@ const ProfilePage: React.FC = () => {
         </form>
       </Dialog>
 
-      {/* 7. Buy Gift Card Modal */}
       <Dialog
         header={<div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#15803d', fontWeight: 'bold' }}><i className="pi pi-credit-card"></i><span>Purchase Dining Gift Card</span></div>}
         visible={purchaseModalOpen}
@@ -2499,7 +2457,6 @@ const ProfilePage: React.FC = () => {
         </div>
       </Dialog>
 
-      {/* 8. Gift Card Purchased Success Modal */}
       <Dialog
         header={<div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#16a34a', fontWeight: 'bold' }}><i className="pi pi-check-circle"></i><span>Purchase Successful!</span></div>}
         visible={showSuccessModal}
@@ -2511,7 +2468,7 @@ const ProfilePage: React.FC = () => {
           <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #bbf7d0' }}>
             <i className="pi pi-gift" style={{ color: '#16a34a', fontSize: '1.75rem' }}></i>
           </div>
-          
+
           <div>
             <h4 style={{ margin: '0 0 0.25rem 0', fontWeight: 800, color: '#1f2937', fontSize: '1.1rem' }}>Gift Card Ready!</h4>
             <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b' }}>Your prepaid voucher is generated and ready to use.</p>
@@ -2565,7 +2522,6 @@ const ProfilePage: React.FC = () => {
         </div>
       </Dialog>
 
-      {/* 9. Redeem Gift Card Modal */}
       <Dialog
         visible={redeemModalOpen}
         onHide={() => setRedeemModalOpen(false)}
@@ -2585,7 +2541,6 @@ const ProfilePage: React.FC = () => {
         </form>
       </Dialog>
 
-      {/* 10. Rate Order Products Review Modal */}
       {selectedOrderForReview && isProductReviewVisible && (
         <Dialog 
           visible={isProductReviewVisible} 
@@ -2646,7 +2601,6 @@ const ProfilePage: React.FC = () => {
         </Dialog>
       )}
 
-      {/* 11. Rate Delivery Partner Modal */}
       {selectedOrderForReview && isDeliveryReviewVisible && (
         <Dialog 
           visible={isDeliveryReviewVisible} 
@@ -2669,7 +2623,7 @@ const ProfilePage: React.FC = () => {
                 <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: '#3b82f6', fontWeight: 600 }}>TastyHub Delivery Partner</p>
               </div>
             </div>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#4b5563' }}>How was your delivery service?</label>
               <Rating 

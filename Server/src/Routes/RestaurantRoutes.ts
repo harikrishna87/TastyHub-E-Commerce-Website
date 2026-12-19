@@ -11,7 +11,6 @@ const restaurantRouter: Router = express.Router();
 
 restaurantRouter.get("/", getAllRestaurants as express.RequestHandler);
 
-// Admin-only CRUD operations
 restaurantRouter.post(
   "/",
   protect as express.RequestHandler,

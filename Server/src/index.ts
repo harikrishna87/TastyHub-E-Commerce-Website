@@ -23,13 +23,15 @@ import helmet from "helmet";
 import { apiLimiter } from "./Middleware/RateLimitMiddleware";
 import { metricsMiddleware } from "./Middleware/MetricsMiddleware";
 import systemStatsRouter from "./Routes/SystemStatsRoutes";
+import adminAnalyticsRouter from "./Routes/AdminAnalyticsRoutes";
+import backupRouter from "./Routes/BackupRoutes";
 import chatRoutes from "./Routes/ChatRoutes";
 import inquiryRouter from "./Routes/InquiryRoutes";
 
 
 dotenv.config();
 
-// Enforce environment variables validation on startup for operations & resilience
+
 const requiredEnv = [
   "PORT",
   "MONGO_URI",
@@ -54,18 +56,18 @@ requiredEnv.forEach((key) => {
 
 const app = express();
 
-// Trust the reverse proxy (e.g. Render, Heroku) to determine client's IP address
+
 app.set("trust proxy", 1);
 
-// Apply metrics tracking middleware globally
+
 app.use(metricsMiddleware);
 
 connectDB();
 
-// Apply security headers
+
 app.use(helmet());
 
-// Enable standard request rate limiter for API stability and DDoS prevention (managed in RateLimitMiddleware)
+
 
 app.use("/api", apiLimiter);
 
@@ -96,7 +98,7 @@ const allowedOrigins = isProduction ? productionOrigins : [...productionOrigins,
 
 app.use(cors({
   origin: (origin, callback) => {
-    // In development, allow any localhost or 127.0.0.1 origin (with any port) to prevent CORS blocks
+
     const isLocalhost = !isProduction && origin && (
       origin.startsWith("http://localhost:") || 
       origin.startsWith("http://127.0.0.1:")
@@ -141,17 +143,17 @@ const scheduleWithRandomDelay = (cronExpression: string, slotName: string, maxDe
   });
 };
 
-// Schedule 4 daily notifications at randomized times:
-// 1. Morning (Breakfast): Triggers at 9:00 AM IST, random delay up to 90 minutes (9:00 AM - 10:30 AM)
+
+
 scheduleWithRandomDelay('0 9 * * *', 'Morning/Breakfast', 90);
 
-// 2. Lunch: Triggers at 1:00 PM IST, random delay up to 90 minutes (1:00 PM - 2:30 PM)
+
 scheduleWithRandomDelay('0 13 * * *', 'Lunch', 90);
 
-// 3. Evening (Snacks): Triggers at 5:00 PM IST, random delay up to 90 minutes (5:00 PM - 6:30 PM)
+
 scheduleWithRandomDelay('0 17 * * *', 'Evening/Snacks', 90);
 
-// 4. Dinner: Triggers at 8:30 PM IST, random delay up to 90 minutes (8:30 PM - 10:00 PM)
+
 scheduleWithRandomDelay('30 20 * * *', 'Dinner', 90);
 
 
@@ -164,6 +166,8 @@ app.use("/api/favorites", favorite_router);
 app.use("/api/notifications", notify_router);
 app.use('/api/admin/notifications', adminNotificationRoutes);
 app.use('/api/admin/system-stats', systemStatsRouter);
+app.use('/api/admin/analytics', adminAnalyticsRouter);
+app.use('/api/admin/backup', backupRouter);
 app.use("/api/delivery", deliveryRouter);
 app.use("/api/promo", promoRouter);
 app.use("/api/restaurants", restaurantRouter);
@@ -172,7 +176,7 @@ app.use("/api/reviews", reviewRouter);
 app.use("/api/chat", chatRoutes);
 app.use("/api/inquiries", inquiryRouter);
 
-// Unified Global Error Handling Middleware for API stability and security
+
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error("❌ Unhandled Application Error:", err.stack || err.message || err);
   res.status(err.status || 500).json({

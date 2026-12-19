@@ -9,7 +9,6 @@ import WithdrawalRequest from '../Models/WithdrawalRequest';
 import DeliveryReview from '../Models/DeliveryReview';
 import { createUserSession, clearUserSession } from '../Utils/sessionHelper';
 
-// Register Delivery Executive
 export const deliveryRegister = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password } = req.body;
@@ -34,7 +33,6 @@ export const deliveryRegister = async (req: Request, res: Response): Promise<voi
       isAvailable: true
     });
 
-    // Notify Admin of new Delivery Executive
     await AdminNotification.create({
       type: 'new_user',
       title: 'New Delivery Partner Registered',
@@ -45,7 +43,6 @@ export const deliveryRegister = async (req: Request, res: Response): Promise<voi
       isRead: false,
     });
 
-    // Send registration pending email
     await EmailService.sendDERegistrationPending(user);
 
     res.status(201).json({
@@ -64,7 +61,6 @@ export const deliveryRegister = async (req: Request, res: Response): Promise<voi
   }
 };
 
-// Login Delivery Executive
 export const deliveryLogin = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password, rememberMe } = req.body;
@@ -95,10 +91,10 @@ export const deliveryLogin = async (req: Request, res: Response): Promise<void> 
     }
 
     if (user.deliveryStatus === 'Pending') {
-      // Allow login but explicitly signal they are not approved yet
+
       const token = user.getJwtToken();
       const rememberToken = await createUserSession(user._id as any, req, res, rememberMe);
-      
+
       res.status(200).json({
         success: true,
         approved: false,
@@ -116,7 +112,6 @@ export const deliveryLogin = async (req: Request, res: Response): Promise<void> 
       return;
     }
 
-    // Fully approved, send standard auth response
     const rememberToken = await createUserSession(user._id as any, req, res, rememberMe);
     sendToken(user, 200, res, rememberMe, rememberToken);
   } catch (error: any) {
@@ -124,7 +119,6 @@ export const deliveryLogin = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-// Get Available Orders for delivery (Pending & No DE assigned)
 export const getAvailableOrders = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'delivery_executive' || req.user?.deliveryStatus !== 'Approved') {
@@ -132,7 +126,6 @@ export const getAvailableOrders = async (req: Request, res: Response): Promise<v
       return;
     }
 
-    // Auto-cancel pending orders older than 1 hour
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
     const expiredOrders = await Order.find({
       deliveryStatus: 'Pending',
@@ -144,13 +137,12 @@ export const getAvailableOrders = async (req: Request, res: Response): Promise<v
       order.deliveryStatus = 'Cancelled';
       (order as any).cancellationReason = 'Order expired: No delivery partner accepted within 1 hour deadline';
       await order.save();
-      // Send cancellation email
+
       await EmailService.sendOrderStatusUpdate(order, 'Cancelled').catch((err: any) => {
         console.error('Failed to send order cancellation email on timeout:', err);
       });
     }
 
-    // Fetch available orders within the 1-hour window
     const orders = await Order.find({
       deliveryStatus: 'Pending',
       deliveryExecutive: null,
@@ -166,7 +158,6 @@ export const getAvailableOrders = async (req: Request, res: Response): Promise<v
   }
 };
 
-// Get Accepted Orders for currently logged-in DE
 export const getMyAcceptedOrders = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'delivery_executive' || req.user?.deliveryStatus !== 'Approved') {
@@ -187,7 +178,6 @@ export const getMyAcceptedOrders = async (req: Request, res: Response): Promise<
   }
 };
 
-// Accept an Order
 export const acceptOrder = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -214,12 +204,11 @@ export const acceptOrder = async (req: Request, res: Response): Promise<void> =>
     }
 
     order.deliveryExecutive = req.user._id as Types.ObjectId;
-    order.deliveryStatus = 'Accepted'; // Update status to Accepted
+    order.deliveryStatus = 'Accepted'; 
     await order.save();
 
     const populatedOrder = await Order.findById(order._id).populate('user', 'name email');
 
-    // Send status update email to the customer
     await EmailService.sendOrderStatusUpdate(populatedOrder, 'Accepted').catch((err: any) => {
       console.error('Failed to send Accepted status update email:', err);
     });
@@ -234,7 +223,6 @@ export const acceptOrder = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
-// Mark Order as Delivered
 export const deliverOrder = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -268,11 +256,8 @@ export const deliverOrder = async (req: Request, res: Response): Promise<void> =
     order.deliveryStatus = 'Delivered';
     await order.save();
 
-    // Delivery Executive commissions are calculated dynamically from completed orders, no wallet Balance update needed.
-
     const populatedOrder = await Order.findById(order._id).populate('user', 'name email');
 
-    // Send delivered email to customer
     await EmailService.sendOrderStatusUpdate(populatedOrder, 'Delivered').catch((err: any) => {
       console.error('Failed to send Delivered status update email:', err);
     });
@@ -287,7 +272,6 @@ export const deliverOrder = async (req: Request, res: Response): Promise<void> =
   }
 };
 
-// Update Order Status sequentially (Accepted -> Preparing -> Pickup -> Out for Delivery -> Delivered)
 export const updateOrderStatus = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -320,7 +304,6 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    // COD check: If status is being set to Delivered and order is COD, executive must confirm cash collection
     if (status === 'Delivered' && order.paymentMethod === 'cod') {
       const { confirmCodCollected } = req.body;
       if (!confirmCodCollected) {
@@ -342,7 +325,6 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
 
     const populatedOrder = await Order.findById(order._id).populate('user', 'name email');
 
-    // Send status update email to customer
     await EmailService.sendOrderStatusUpdate(populatedOrder, status).catch((err: any) => {
       console.error(`Failed to send status update email for ${status}:`, err);
     });
@@ -357,7 +339,6 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
   }
 };
 
-// Admin: Get All Delivery Executives
 export const adminGetDeliveryExecutives = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -366,7 +347,7 @@ export const adminGetDeliveryExecutives = async (req: Request, res: Response): P
     }
 
     const executives = await User.find({ role: 'delivery_executive' });
-    
+
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
     const endOfToday = new Date();
@@ -379,7 +360,7 @@ export const adminGetDeliveryExecutives = async (req: Request, res: Response): P
         deliveryStatus: 'Delivered',
         updatedAt: { $gte: startOfToday, $lte: endOfToday }
       });
-      
+
       let performance = 'Low';
       if (dailyOrderCount >= 5) {
         performance = 'High';
@@ -387,7 +368,6 @@ export const adminGetDeliveryExecutives = async (req: Request, res: Response): P
         performance = 'Medium';
       }
 
-      // Dynamically calculate overall average rating (all reviews) and complaint count (rating < 3)
       const allReviews = await DeliveryReview.find({ deliveryExecutive: exec._id });
       const allCount = allReviews.length;
       const allRateSum = allReviews.reduce((sum, item) => sum + item.rating, 0);
@@ -395,7 +375,6 @@ export const adminGetDeliveryExecutives = async (req: Request, res: Response): P
 
       const complaintCount = await DeliveryReview.countDocuments({ deliveryExecutive: exec._id, rating: { $lt: 3 } });
 
-      // Update User model in DB if rating is stale/mismatched
       if (!exec.rating || exec.rating.rate !== overallRate || exec.rating.count !== complaintCount) {
         exec.rating = {
           rate: overallRate,
@@ -424,11 +403,10 @@ export const adminGetDeliveryExecutives = async (req: Request, res: Response): P
   }
 };
 
-// Admin: Approve / Reject Delivery Executive
 export const adminUpdateDEStatus = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { status } = req.body; // Approved or Rejected
+    const { status } = req.body; 
 
     if (req.user?.role !== 'admin') {
       res.status(403).json({ success: false, message: 'Access denied. Admin only.' });
@@ -449,7 +427,6 @@ export const adminUpdateDEStatus = async (req: Request, res: Response): Promise<
     executive.deliveryStatus = status;
     await executive.save();
 
-    // Send email notification to Delivery Partner
     await EmailService.sendDEStatusUpdate(executive, status);
 
     res.status(200).json({
@@ -462,9 +439,6 @@ export const adminUpdateDEStatus = async (req: Request, res: Response): Promise<
   }
 };
 
-// @desc    Request a withdrawal for delivery partner
-// @route   POST /api/delivery/withdraw
-// @access  Private/Delivery Executive
 export const requestWithdrawal = async (req: Request, res: Response): Promise<void> => {
   try {
     const { amount, paymentDetails } = req.body;
@@ -485,7 +459,6 @@ export const requestWithdrawal = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    // Calculate Available Balance Dynamically
     const completedOrdersCount = await Order.countDocuments({
       deliveryExecutive: req.user._id,
       deliveryStatus: 'Delivered'
@@ -523,9 +496,6 @@ export const requestWithdrawal = async (req: Request, res: Response): Promise<vo
   }
 };
 
-// @desc    Get executive's own withdrawal history
-// @route   GET /api/delivery/withdrawals
-// @access  Private/Delivery Executive
 export const getMyWithdrawals = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'delivery_executive' || req.user?.deliveryStatus !== 'Approved') {
@@ -544,9 +514,6 @@ export const getMyWithdrawals = async (req: Request, res: Response): Promise<voi
   }
 };
 
-// @desc    Admin: Get all withdrawal requests
-// @route   GET /api/delivery/admin/withdrawals
-// @access  Private/Admin
 export const adminGetWithdrawalRequests = async (req: Request, res: Response): Promise<void> => {
   try {
     if (req.user?.role !== 'admin') {
@@ -567,13 +534,10 @@ export const adminGetWithdrawalRequests = async (req: Request, res: Response): P
   }
 };
 
-// @desc    Admin: Approve / Reject withdrawal request
-// @route   PATCH /api/delivery/admin/withdrawals/:id/status
-// @access  Private/Admin
 export const adminUpdateWithdrawalStatus = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { status, adminNotes } = req.body; // Approved or Rejected
+    const { status, adminNotes } = req.body; 
 
     if (req.user?.role !== 'admin') {
       res.status(403).json({ success: false, message: 'Access denied. Admin only.' });
@@ -601,7 +565,6 @@ export const adminUpdateWithdrawalStatus = async (req: Request, res: Response): 
     request.processedDate = new Date();
     await request.save();
 
-    // If Rejected, refund the amount back to delivery executive's wallet balance (only if not a delivery executive, since they use dynamic calculations)
     if (status === 'Rejected') {
       const executive = await User.findById(request.deliveryExecutive);
       if (executive && executive.role !== 'delivery_executive') {

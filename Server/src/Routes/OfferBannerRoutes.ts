@@ -11,7 +11,6 @@ const offerRouter: Router = express.Router();
 
 offerRouter.get("/", getAllBanners as express.RequestHandler);
 
-// Admin-only CRUD operations
 offerRouter.post(
   "/",
   protect as express.RequestHandler,

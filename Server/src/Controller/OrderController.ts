@@ -39,7 +39,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       });
     }
 
-    // 1. Initial calculations and verification (Read-only / Pre-validation)
+
     const cart = await Cart.findOne({ user: userId });
     if (!cart || cart.items.length === 0) {
       return res.status(400).json({ success: false, message: 'Cart is empty. Cannot create order.' });
@@ -75,7 +75,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       baseTotal = comboDealObj.comboPrice;
     }
 
-    // Calculate and apply delivery fee dynamically from SystemSettings
+
     let deliveryFee = 0;
     if (!comboId) {
       let settings = await SystemSettings.findOne();
@@ -95,7 +95,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
     let appliedGiftCardDeduction = 0;
     let reminderMessage = '';
 
-    // Coupon Code check
+
     let couponObj = null;
     if (couponCode) {
       couponObj = await Coupon.findOne({ code: couponCode.toUpperCase(), isActive: true, expiryDate: { $gt: new Date() } });
@@ -111,7 +111,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       }
     }
 
-    // Gift Card check
+
     let giftCardObj = null;
     if (giftCardCode) {
       giftCardObj = await GiftCard.findOne({ code: giftCardCode.toUpperCase(), isActive: true, expiryDate: { $gt: new Date() } });
@@ -130,7 +130,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       }
     }
 
-    // Wallet Balance check
+
     let appliedWalletDeduction = 0;
     if (useWallet && finalAmount > 0) {
       const walletBal = user.walletBalance || 0;
@@ -145,7 +145,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       }
     }
 
-    // 2. SERVER-SIDE RAZORPAY PAYMENT VERIFICATION
+
     if (paymentMethod === 'online' && finalAmount > 0) {
       if (!paymentId) {
         return res.status(400).json({ success: false, message: 'Payment ID is required for online payments' });
@@ -174,7 +174,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       }
     }
 
-    // Determine resolved payment method
+
     let resolvedPaymentMethod = paymentMethod;
     if (finalAmount === 0) {
       if (appliedWalletDeduction > 0) {
@@ -184,16 +184,16 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       }
     }
 
-    // 3. Execution function wrapping database mutations
+
     const performCheckoutMutations = async (session?: mongoose.ClientSession) => {
-      // Re-fetch documents within session to ensure concurrency control
+
       const dbUser = session ? await User.findById(userId).session(session) : await User.findById(userId);
       if (!dbUser) throw new Error('User not found during transaction');
 
       const dbCart = session ? await Cart.findOne({ user: userId }).session(session) : await Cart.findOne({ user: userId });
       if (!dbCart || dbCart.items.length === 0) throw new Error('Cart is empty during transaction');
 
-      // Deduct gift card if applicable
+
       if (giftCardCode && appliedGiftCardDeduction > 0) {
         const dbGiftCard = session ? await GiftCard.findOne({ code: giftCardCode.toUpperCase() }).session(session) : await GiftCard.findOne({ code: giftCardCode.toUpperCase() });
         if (dbGiftCard) {
@@ -205,12 +205,12 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
         }
       }
 
-      // Deduct wallet if applicable
+
       if (useWallet && appliedWalletDeduction > 0) {
         dbUser.walletBalance = Number(((dbUser.walletBalance || 0) - appliedWalletDeduction).toFixed(2));
         await dbUser.save({ session });
 
-        // Record Transaction
+
         const transactionRecord = new Transaction({
           user: userId,
           type: 'Debit',
@@ -220,7 +220,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
         await transactionRecord.save({ session });
       }
 
-      // Update Combo Deal times accessed
+
       if (comboId && comboDealObj) {
         const dbCombo = session ? await ComboDeal.findById(comboId).session(session) : await ComboDeal.findById(comboId);
         if (dbCombo) {
@@ -230,7 +230,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
         }
       }
 
-      // Create Order
+
       const newOrder = new Order({
         user: userId,
         items: dbCart.items,
@@ -246,7 +246,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       });
       await newOrder.save({ session });
 
-      // Create Admin Notification
+
       const adminNotify = new AdminNotification({
         type: 'new_order',
         title: 'New Order Placed',
@@ -260,14 +260,14 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       });
       await adminNotify.save({ session });
 
-      // Clear Cart
+
       dbCart.items = [];
       await dbCart.save({ session });
 
       return { newOrder, dbUser };
     };
 
-    // 4. Run mutations inside safe transaction wrapper
+
     const checkoutWrapper = async () => {
       const session = await mongoose.startSession();
       try {
@@ -296,7 +296,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
 
     const { newOrder, dbUser } = await checkoutWrapper();
 
-    // 5. Post-checkout operations (Emails & Push Notifications)
+
     if (comboId && comboDealObj) {
       await EmailService.sendComboDealPurchase(dbUser, comboDealObj).catch((err: any) => {
         console.error('Failed to send combo deal purchase email:', err);
@@ -394,11 +394,11 @@ const getUserOrders = async (req: Request, res: Response, next: NextFunction) =>
       .populate('deliveryExecutive', 'name email image rating')
       .sort({ createdAt: -1 });
 
-    // Fetch all reviews by this user to enrich the orders dynamically
+
     const productReviews = await ProductReview.find({ user: userId });
     const deliveryReviews = await DeliveryReview.find({ user: userId });
 
-    // Map orderId -> list of product review ratings
+
     const productReviewsMap = new Map<string, number[]>();
     productReviews.forEach((r) => {
       if (r.order) {
@@ -410,7 +410,7 @@ const getUserOrders = async (req: Request, res: Response, next: NextFunction) =>
       }
     });
 
-    // Map orderId -> delivery review rating
+
     const deliveryReviewsMap = new Map<string, number>();
     deliveryReviews.forEach((r) => {
       if (r.order) {
@@ -421,14 +421,14 @@ const getUserOrders = async (req: Request, res: Response, next: NextFunction) =>
     const enrichedOrders = orders.map((order) => {
       const orderObj = order.toObject();
       const orderIdStr = (orderObj._id as any).toString();
-      
-      // Calculate average product rating for this order
+
+
       const productRatings = productReviewsMap.get(orderIdStr) || [];
       const avgProductRating = productRatings.length > 0
         ? Math.round(productRatings.reduce((sum, val) => sum + val, 0) / productRatings.length)
-        : (orderObj.isProductRated ? 5 : 0); // fallback to 5 stars if marked as rated but review details missing
+        : (orderObj.isProductRated ? 5 : 0); 
 
-      // Get delivery rating for this order
+
       const deliveryRating = deliveryReviewsMap.get(orderIdStr) || (orderObj.isDeliveryRated ? 5 : 0);
 
       return {
@@ -535,7 +535,7 @@ const updateOrderStatus = async (req: Request, res: Response, next: NextFunction
     if (user) {
       console.log(`👤 User found: ${user.email}`);
 
-      // ✅ UPDATED: Create order object with populated user (Brevo migration)
+
       const orderForEmail = {
         _id: order._id,
         user: {
@@ -553,7 +553,7 @@ const updateOrderStatus = async (req: Request, res: Response, next: NextFunction
         updatedAt: order.updatedAt,
       };
 
-      // ✅ UPDATED: Pass order object and new status (Brevo migration)
+
       EmailService.sendOrderStatusUpdate(orderForEmail, status)
         .catch((error: any) => {
           console.error('❌ Failed to send order status update email via Brevo:', error);
@@ -694,12 +694,12 @@ const cancelOrder = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    // Only the user who placed it or an admin can cancel
+
     if (order.user.toString() !== userId.toString() && req.user?.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'You are not authorized to cancel this order' });
     }
 
-    // Verify 10-minute deadline (admin is exempt)
+
     const orderAgeMs = Date.now() - new Date(order.createdAt).getTime();
     const tenMinutesMs = 10 * 60 * 1000;
     if (orderAgeMs > tenMinutesMs && req.user?.role !== 'admin') {
@@ -717,12 +717,12 @@ const cancelOrder = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Order is already cancelled.' });
     }
 
-    // Cancel order
+
     order.deliveryStatus = 'Cancelled';
     order.cancellationReason = reason || 'Cancelled by customer';
     await order.save();
 
-    // Populate order user for email notification
+
     const populatedOrder = await Order.findById(order._id).populate('user', 'name email');
     if (populatedOrder) {
       await EmailService.sendOrderStatusUpdate(populatedOrder, 'Cancelled').catch((err: any) => {
@@ -770,12 +770,12 @@ const initiateRefund = async (req: Request, res: Response) => {
     let refundedToWallet = 0;
     let refundedToGiftCard = 0;
 
-    // Refund wallet deduction
+
     if (order.walletDeduction && order.walletDeduction > 0) {
       user.walletBalance = Number(((user.walletBalance || 0) + order.walletDeduction).toFixed(2));
       refundedToWallet += order.walletDeduction;
 
-      // Create transaction record
+
       const transactionRecord = new Transaction({
         user: user._id,
         type: 'Credit',
@@ -785,7 +785,7 @@ const initiateRefund = async (req: Request, res: Response) => {
       await transactionRecord.save();
     }
 
-    // Refund gift card deduction
+
     if (order.giftCardCode && order.giftCardDeduction && order.giftCardDeduction > 0) {
       const giftCard = await GiftCard.findOne({ code: order.giftCardCode.toUpperCase() });
       if (giftCard) {
@@ -794,7 +794,7 @@ const initiateRefund = async (req: Request, res: Response) => {
         await giftCard.save();
         refundedToGiftCard += order.giftCardDeduction;
       } else {
-        // Fallback: refund to user's wallet if gift card is not found
+
         user.walletBalance = Number(((user.walletBalance || 0) + order.giftCardDeduction).toFixed(2));
         refundedToWallet += order.giftCardDeduction;
 
@@ -808,16 +808,16 @@ const initiateRefund = async (req: Request, res: Response) => {
       }
     }
 
-    // Save updated user
+
     await user.save();
 
-    // Update order refund state
+
     order.isRefunded = true;
     order.deliveryStatus = 'Refunded';
     order.refundDetails = `Refunded ₹${refundedToWallet.toFixed(2)} to Wallet and ₹${refundedToGiftCard.toFixed(2)} to Gift Card.`;
     await order.save();
 
-    // Record system admin notification for audit
+
     const adminNotify = new AdminNotification({
       type: 'refund_initiated',
       title: 'Order Refund Completed',
@@ -831,7 +831,7 @@ const initiateRefund = async (req: Request, res: Response) => {
     });
     await adminNotify.save();
 
-    // Trigger confirmation email
+
     const populatedOrder = await Order.findById(order._id).populate('user', 'name email');
     if (populatedOrder) {
       EmailService.sendOrderStatusUpdate(populatedOrder, 'Refunded' as any).catch((err: any) => {
@@ -877,7 +877,7 @@ const retryOrder = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Only pending orders that have not been accepted can be retried.' });
     }
 
-    // Reset the order creation time to now to restart the matching flow and cancellation window
+
     order.createdAt = new Date();
     await order.save();
 

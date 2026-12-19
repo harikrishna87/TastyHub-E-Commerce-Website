@@ -35,7 +35,6 @@ const ProductReviewSchema = new Schema<IProductReview>(
   }
 );
 
-// Compound index to guarantee a unique review per order per product
 ProductReviewSchema.index({ order: 1, product: 1 }, { unique: true });
 
 const ProductReview = mongoose.model<IProductReview>('ProductReview', ProductReviewSchema);

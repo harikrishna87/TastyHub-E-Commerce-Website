@@ -254,7 +254,7 @@ const ChatbotWidget: React.FC = () => {
   return (
     <>
       <style>{`
-        /* Chatbot Style Variables & Animation overrides */
+        
         .tastybot-launcher {
           position: fixed;
           bottom: 30px;

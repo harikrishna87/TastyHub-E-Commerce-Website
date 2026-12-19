@@ -214,6 +214,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
       ]
     },
     { label: 'System Stats', icon: 'pi pi-chart-bar', path: '/admin/systemstats' },
+    { label: 'Database Backup', icon: 'pi pi-database', path: '/admin/backup' },
     { label: 'Profile', icon: 'pi pi-user', path: '/admin/profilepage' },
   ];
 
@@ -264,7 +265,6 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
           -ms-overflow-style: none !important;
           scrollbar-width: none !important;
         }
-        /* Hide scrollbars for admin notifications sidebar drawer and all its contents */
         .admin-notifications-sidebar,
         .admin-notifications-sidebar * {
           scrollbar-width: none !important;

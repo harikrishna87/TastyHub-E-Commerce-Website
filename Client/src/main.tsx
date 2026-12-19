@@ -10,7 +10,7 @@ import 'primeicons/primeicons.css';
 import './index.css';
 import axios from 'axios';
 
-// Global Axios response interceptor for centralized 429 Rate Limit handling
+
 axios.interceptors.response.use(
   (response) => response,
   (error) => {

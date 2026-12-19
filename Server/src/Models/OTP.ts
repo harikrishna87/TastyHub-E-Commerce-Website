@@ -34,7 +34,7 @@ const OTPSchema = new Schema<IOTP>({
   expiresAt: {
     type: Date,
     required: true,
-    index: { expires: 0 } // TTL index: auto-deletes the document when expiresAt is reached
+    index: { expires: 0 } 
   }
 }, { timestamps: true });
 
