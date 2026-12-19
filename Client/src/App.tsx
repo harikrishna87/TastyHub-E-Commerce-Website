@@ -152,6 +152,7 @@ const AppContent: React.FC = () => {
 
           <Route path="/admin/home" element={<Navigate to="/user/home" replace />} />
           <Route path="/admin/orderanalytics" element={<Navigate to="/user/home" replace />} />
+          <Route path="/admin/*" element={<Navigate to="/user/home" replace />} />
         </Routes>
       </div>
       {!isDeliveryRoute && !isAuthRoute && <FoodFooter />}

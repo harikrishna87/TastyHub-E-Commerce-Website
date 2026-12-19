@@ -10,6 +10,7 @@ import { Dialog } from 'primereact/dialog';
 import { AuthContext } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { formatDate } from '../../utils/dateFormatter';
+import { SkelTableRows } from '../../Components/Skeletons/SkeletonPrimitives';
 
 interface IGiftCard {
   _id: string;
@@ -113,13 +114,17 @@ const GiftCards: React.FC = () => {
     try {
       setPurchasing(true);
 
-      const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`);
+      const rzpConfig = {
+        headers: { Authorization: `Bearer ${auth.token}` },
+        withCredentials: true,
+      };
+      const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`, rzpConfig);
       const razorpayKey = keyRes.data.key;
 
       const processRes = await axios.post(
         `${backendUrl}/razorpay/payment/process`,
         { amount },
-        { withCredentials: true }
+        rzpConfig
       );
 
       if (!processRes.data.success) {
@@ -462,9 +467,11 @@ const GiftCards: React.FC = () => {
           My Gift Cards History
         </h3>
 
+        {loadingCards ? (
+          <SkelTableRows rows={5} columns={7} />
+        ) : (
         <DataTable
           value={myGiftCards}
-          loading={loadingCards}
           paginator
           rows={5}
           responsiveLayout="scroll"
@@ -552,6 +559,7 @@ const GiftCards: React.FC = () => {
             }} 
           />
         </DataTable>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1rem', color: '#64748b', fontSize: '0.78rem', lineHeight: 1.4 }}>
           <i className="pi pi-info-circle" style={{ color: '#3b82f6', fontSize: '0.9rem' }}></i>
           <span>Note: Redeeming a gift card transfers its entire value to your **Wallet Balance** (shown on the profile page). Once redeemed, the gift card's remaining balance becomes ₹0.00, but the money is securely saved in your wallet and can be used at checkout.</span>

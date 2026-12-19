@@ -168,22 +168,20 @@ const FoodNavbar: React.FC = () => {
   }, [auth?.isAuthenticated, auth?.token]);
 
   const logout = async () => {
+    const redirectPath =
+      auth?.user?.role === 'admin'
+        ? '/admin/auth'
+        : auth?.user?.role === 'delivery_executive'
+        ? '/delivery/auth'
+        : '/user/home';
+
     try {
-      await fetch(`${backendUrl}/api/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          Authorization: `Bearer ${auth?.token}`,
-          'Content-Type': 'application/json',
-        }
-      });
-      auth?.logout?.();
       setCartCount(0);
       setMobileMenuVisible(false);
-      setTimeout(() => navigate('/'), 800);
+      await auth?.logout?.(redirectPath);
     } catch (err) {
       console.error('Error logging out:', err);
-      auth?.logout?.();
+      await auth?.logout?.(redirectPath);
     }
   };
 

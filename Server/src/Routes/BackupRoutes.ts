@@ -32,12 +32,22 @@ const adminOnly = [
   authorizeRoles('admin') as express.RequestHandler,
 ];
 
+const handleBackupUpload: express.RequestHandler = (req, res, next) => {
+  upload.single('backupFile')(req, res, (err: any) => {
+    if (err) {
+      res.status(400).json({ success: false, message: err.message || 'Invalid backup file upload' });
+      return;
+    }
+    next();
+  });
+};
+
 router.get('/status', ...adminOnly, getBackupStatus as express.RequestHandler);
 router.post('/create', ...adminOnly, createServerSnapshot as express.RequestHandler);
 router.get('/download', ...adminOnly, downloadLiveBackup as express.RequestHandler);
 router.get('/snapshots/:filename/download', ...adminOnly, downloadSnapshotFile as express.RequestHandler);
 router.delete('/snapshots/:filename', ...adminOnly, deleteSnapshotFile as express.RequestHandler);
 router.post('/restore/snapshot', ...adminOnly, restoreFromSnapshot as express.RequestHandler);
-router.post('/restore/upload', ...adminOnly, upload.single('backupFile'), restoreFromUpload as express.RequestHandler);
+router.post('/restore/upload', ...adminOnly, handleBackupUpload, restoreFromUpload as express.RequestHandler);
 
 export default router;

@@ -2,6 +2,7 @@ import { useEffect, useContext, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import { AuthRedirectSkeleton } from './Skeletons/PageSkeletons';
 
 const GoogleCallback = () => {
   const navigate = useNavigate();
@@ -73,10 +74,7 @@ const GoogleCallback = () => {
       {error ? (
         <span style={{ fontSize: '16px', color: '#ff4d4f' }}>{error}</span>
       ) : (
-        <>
-          <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-          <span style={{ fontSize: '16px', color: '#22c55e', fontWeight: 600 }}>Signing you in with Google...</span>
-        </>
+        <AuthRedirectSkeleton />
       )}
     </div>
   );

@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
+import { Types } from "mongoose";
 import OfferBanner from "../Models/OfferBanner";
+import { getPublicErrorMessage } from "../Utils/security";
 
 const defaultBanners = [
   {
@@ -70,7 +72,7 @@ export const getAllBanners = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to fetch banners"
+      message: getPublicErrorMessage(error, "Failed to fetch banners")
     });
   }
 };
@@ -103,7 +105,7 @@ export const createBanner = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to create banner"
+      message: getPublicErrorMessage(error, "Failed to create banner")
     });
   }
 };
@@ -111,6 +113,9 @@ export const createBanner = async (req: Request, res: Response) => {
 export const updateBanner = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid banner ID format" });
+    }
     let banner = await OfferBanner.findById(id);
 
     if (!banner) {
@@ -120,7 +125,15 @@ export const updateBanner = async (req: Request, res: Response) => {
       });
     }
 
-    banner = await OfferBanner.findByIdAndUpdate(id, req.body, {
+    const allowedFields = ["title", "subtitle", "image", "linkCategory", "discountText", "isActive"] as const;
+    const updateData: Record<string, any> = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
+
+    banner = await OfferBanner.findByIdAndUpdate(id, updateData, {
       new: true,
       runValidators: true
     });
@@ -133,7 +146,7 @@ export const updateBanner = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to update banner"
+      message: getPublicErrorMessage(error, "Failed to update banner")
     });
   }
 };
@@ -141,6 +154,9 @@ export const updateBanner = async (req: Request, res: Response) => {
 export const deleteBanner = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid banner ID format" });
+    }
     const banner = await OfferBanner.findById(id);
 
     if (!banner) {
@@ -159,7 +175,7 @@ export const deleteBanner = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to delete banner"
+      message: getPublicErrorMessage(error, "Failed to delete banner")
     });
   }
 };

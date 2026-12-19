@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import { AuthContext } from '../../context/AuthContext';
+import { SkelTableRows } from '../../Components/Skeletons/SkeletonPrimitives';
 import axios from 'axios';
 import { Button } from 'primereact/button';
 import { DataTable } from 'primereact/datatable';
@@ -366,7 +367,10 @@ const RestaurantsManagement: React.FC = () => {
             <h2 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 1rem 0' }}>
               <i className="pi pi-shop" style={{ color: '#15803d' }} /> Active Dining Restaurants
             </h2>
-            <DataTable value={restaurants} loading={loading} paginator rows={5} className="p-datatable-striped" responsiveLayout="scroll" tableStyle={{ minWidth: '65rem' }}>
+            {loading ? (
+              <SkelTableRows rows={5} columns={9} />
+            ) : (
+            <DataTable value={restaurants} paginator rows={5} className="p-datatable-striped" responsiveLayout="scroll" tableStyle={{ minWidth: '65rem' }}>
               <Column header="IMAGE" body={imageTemplate} style={{ width: '80px' }} />
               <Column field="name" header="RESTAURANT NAME" style={{ fontWeight: 700 }} sortable />
               <Column field="category" header="CATEGORY FILTER" sortable />
@@ -377,6 +381,7 @@ const RestaurantsManagement: React.FC = () => {
               <Column field="offer" header="BANNER OFFER" style={{ color: '#dc2626', fontWeight: 600 }} />
               <Column header="ACTIONS" body={restActionTemplate} style={{ width: '80px' }} />
             </DataTable>
+            )}
           </div>
         </>
       )}
@@ -403,7 +408,10 @@ const RestaurantsManagement: React.FC = () => {
             <h2 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 1rem 0' }}>
               <i className="pi pi-images" style={{ color: '#15803d' }} /> Main Screen Promotion Banners
             </h2>
-            <DataTable value={banners} loading={loading} paginator rows={5} className="p-datatable-striped" responsiveLayout="scroll" tableStyle={{ minWidth: '60rem' }}>
+            {loading ? (
+              <SkelTableRows rows={5} columns={7} />
+            ) : (
+            <DataTable value={banners} paginator rows={5} className="p-datatable-striped" responsiveLayout="scroll" tableStyle={{ minWidth: '60rem' }}>
               <Column header="SLIDE IMAGE" body={imageTemplate} style={{ width: '80px' }} />
               <Column field="title" header="PROMO TITLE" style={{ fontWeight: 600 }} />
               <Column field="subtitle" header="SUBTITLE DESCR." />
@@ -412,6 +420,7 @@ const RestaurantsManagement: React.FC = () => {
               <Column header="STATUS" body={activeTemplate} />
               <Column header="ACTIONS" body={bannerActionTemplate} style={{ width: '80px' }} />
             </DataTable>
+            )}
           </div>
         </>
       )}

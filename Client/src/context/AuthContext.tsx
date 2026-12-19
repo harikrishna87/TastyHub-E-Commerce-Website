@@ -45,7 +45,7 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setToken(jwtToken);
   }, []);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (redirectTo?: string) => {
     if (isLoggingOutRef.current) {
       return;
     }
@@ -53,8 +53,11 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isLoggingOutRef.current = true;
     setIsLoggingOut(true);
 
+    const storedToken = localStorage.getItem('token') || sessionStorage.getItem('token');
+
     try {
       await axios.post(`${backendUrl}/api/auth/logout`, {}, { 
+        headers: storedToken ? { Authorization: `Bearer ${storedToken}` } : undefined,
         withCredentials: true,
         timeout: 5000
       });
@@ -79,6 +82,12 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } catch (e) {
       console.error('Failed to clear storage:', e);
       setError('Failed to clear local data.');
+    }
+
+    if (redirectTo) {
+      isLoggingOutRef.current = false;
+      window.location.replace(redirectTo);
+      return;
     }
 
     setIsAuthenticated(false);

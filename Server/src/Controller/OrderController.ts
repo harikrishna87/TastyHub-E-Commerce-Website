@@ -16,6 +16,9 @@ import Razorpay from 'razorpay';
 import EmailService from '../Utils/EmailService';
 import AdminNotification from '../Models/AdminNotification';
 import SystemSettings from '../Models/SystemSettings';
+import Product from '../Models/Products';
+import Discount from '../Models/Discount';
+import { getPublicErrorMessage, isNonEmptyString } from '../Utils/security';
 
 const razorpayInstance = new Razorpay({
   key_id: process.env.RAZORPAY_API_KEY!,
@@ -31,8 +34,18 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
 
     const { couponCode, giftCardCode, useWallet = false, paymentMethod = 'cod', paymentId, comboId } = req.body;
 
+    if (couponCode !== undefined && couponCode !== null && typeof couponCode !== 'string') {
+      return res.status(400).json({ success: false, message: 'Invalid coupon code format' });
+    }
+    if (giftCardCode !== undefined && giftCardCode !== null && typeof giftCardCode !== 'string') {
+      return res.status(400).json({ success: false, message: 'Invalid gift card code format' });
+    }
+    if (!['cod', 'online', 'wallet', 'gift_card'].includes(paymentMethod)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment method' });
+    }
+
     const shippingAddress = req.body.shippingAddress;
-    if (!shippingAddress || !shippingAddress.fullName || !shippingAddress.phone || !shippingAddress.addressLine1) {
+    if (!shippingAddress || !isNonEmptyString(shippingAddress.fullName) || !isNonEmptyString(shippingAddress.phone) || !isNonEmptyString(shippingAddress.addressLine1)) {
       return res.status(400).json({
         success: false,
         message: 'Shipping address is required to create an order'
@@ -48,6 +61,50 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const [catalogProducts, activeDiscounts] = await Promise.all([
+      Product.find({}).lean(),
+      Discount.find({ isActive: true }).lean(),
+    ]);
+    const productByTitle = new Map<string, any>();
+    for (const p of catalogProducts) {
+      if (p.title) productByTitle.set(String(p.title).toLowerCase().trim(), p);
+    }
+    const getServerPrice = (product: any): number => {
+      let maxDiscount = 0;
+      const prodTitle = String(product.title || '').toLowerCase();
+      const prodCategory = String(product.category || '').toLowerCase();
+      for (const discount of activeDiscounts) {
+        const targetVal = String(discount?.targetValue || '').toLowerCase();
+        if (discount?.targetType === 'product' && targetVal && targetVal === prodTitle) {
+          maxDiscount = Math.max(maxDiscount, discount.discountPercentage || 0);
+        } else if (discount?.targetType === 'category' && targetVal && targetVal === prodCategory) {
+          maxDiscount = Math.max(maxDiscount, discount.discountPercentage || 0);
+        }
+      }
+      return maxDiscount > 0 ? Number((product.price * (1 - maxDiscount / 100)).toFixed(2)) : Number(product.price);
+    };
+    let verifiedItemsUpdated = false;
+    for (const item of cart.items) {
+      const qty = Math.floor(Number(item.quantity));
+      if (!Number.isFinite(qty) || qty < 1 || qty > 50) {
+        return res.status(400).json({ success: false, message: `Invalid quantity for item ${item.name}` });
+      }
+      const catalogMatch = productByTitle.get(String(item.name || '').toLowerCase().trim());
+      if (catalogMatch) {
+        const authPrice = getServerPrice(catalogMatch);
+        if (item.discount_price !== authPrice || item.original_price !== catalogMatch.price) {
+          item.original_price = catalogMatch.price;
+          item.discount_price = authPrice;
+          verifiedItemsUpdated = true;
+        }
+      } else if (item.discount_price < 0 || !Number.isFinite(item.discount_price)) {
+        return res.status(400).json({ success: false, message: `Invalid price for item ${item.name}` });
+      }
+    }
+    if (verifiedItemsUpdated) {
+      await cart.save();
     }
 
     let baseTotal = cart.items.reduce((sum, item) => sum + item.discount_price * item.quantity, 0);
@@ -147,19 +204,29 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
 
 
     if (paymentMethod === 'online' && finalAmount > 0) {
-      if (!paymentId) {
+      if (!isNonEmptyString(paymentId)) {
         return res.status(400).json({ success: false, message: 'Payment ID is required for online payments' });
       }
+      const existingOrderWithPayment = await Order.findOne({ paymentId: paymentId.trim() });
+      if (existingOrderWithPayment) {
+        return res.status(400).json({ success: false, message: 'This payment ID has already been used for another order' });
+      }
       try {
-        const paymentDetails = await razorpayInstance.payments.fetch(paymentId);
+        const paymentDetails = await razorpayInstance.payments.fetch(paymentId.trim());
         if (paymentDetails.status !== 'captured' && paymentDetails.status !== 'authorized') {
           return res.status(400).json({
             success: false,
             message: `Payment verification failed. Razorpay status: ${paymentDetails.status}`
           });
         }
+        if (paymentDetails.currency && paymentDetails.currency !== 'INR') {
+          return res.status(400).json({
+            success: false,
+            message: 'Payment currency mismatch. Only INR is accepted.'
+          });
+        }
         const expectedPaise = Math.round(finalAmount * 100);
-        if (Math.abs(Number(paymentDetails.amount) - expectedPaise) > 100) { // Allow up to 1 rupee difference for decimal rounding
+        if (Math.abs(Number(paymentDetails.amount) - expectedPaise) > 100) {
           return res.status(400).json({
             success: false,
             message: `Payment verification failed. Paid amount: ₹${Number(paymentDetails.amount) / 100}, Expected: ₹${finalAmount}`
@@ -360,7 +427,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
 
   } catch (error: any) {
     console.error('Error creating order:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -377,7 +444,7 @@ const getAllOrders = async (req: Request, res: Response, next: NextFunction) => 
     });
   } catch (error: any) {
     console.error('Error fetching all orders:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -444,7 +511,7 @@ const getUserOrders = async (req: Request, res: Response, next: NextFunction) =>
     });
   } catch (error: any) {
     console.error('Error fetching user orders:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -496,7 +563,7 @@ const getOrderById = async (req: Request, res: Response, next: NextFunction) => 
       });
     }
 
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -629,7 +696,7 @@ const updateOrderStatus = async (req: Request, res: Response, next: NextFunction
 
   } catch (error: any) {
     console.error('❌ Error updating order status:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -671,7 +738,7 @@ const deleteOrder = async (req: Request, res: Response, next: NextFunction) => {
     });
   } catch (error: any) {
     console.error('Error deleting order:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -737,7 +804,7 @@ const cancelOrder = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error('Error cancelling order:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -847,7 +914,7 @@ const initiateRefund = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error('Error initiating refund:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 
@@ -888,7 +955,7 @@ const retryOrder = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error('Error retrying order:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Failed to process order request') });
   }
 };
 

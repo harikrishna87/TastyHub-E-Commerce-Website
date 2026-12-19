@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from 'primereact/button';
 import axios from 'axios';
 import { AuthContext } from '../../context/AuthContext';
+import { WishlistPageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 
 interface WishlistItem {
   _id: string;
@@ -168,12 +169,7 @@ const WishlistPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading your Wishlist...</span>
-      </div>
-    );
+    return <WishlistPageSkeleton />;
   }
 
   return (

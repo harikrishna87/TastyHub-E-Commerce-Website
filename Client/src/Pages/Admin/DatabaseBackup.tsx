@@ -7,6 +7,7 @@ import { Tag } from 'primereact/tag';
 import { Button } from 'primereact/button';
 import { Checkbox } from 'primereact/checkbox';
 import { AuthContext } from '../../context/AuthContext';
+import { AdminBackupSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { formatDate } from '../../utils/dateFormatter';
 
 interface CollectionStatus {
@@ -382,12 +383,7 @@ const DatabaseBackup: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#15803d' }} />
-        <span style={{ color: '#15803d', fontWeight: 600 }}>Loading Database Backup Center...</span>
-      </div>
-    );
+    return <AdminBackupSkeleton />;
   }
 
   return (

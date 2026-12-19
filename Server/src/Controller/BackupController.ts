@@ -23,6 +23,7 @@ import Notification from '../Models/Notification';
 import AdminNotification from '../Models/AdminNotification';
 import SystemSettings from '../Models/SystemSettings';
 import ChatHistory from '../Models/ChatHistory';
+import { getPublicErrorMessage } from '../Utils/security';
 
 const EJSON = mongoose.mongo.BSON.EJSON;
 
@@ -331,8 +332,7 @@ export const getBackupStatus = async (req: Request, res: Response): Promise<void
     console.error('Error getting backup status:', err);
     res.status(500).json({
       success: false,
-      message: 'Failed to retrieve database backup status',
-      error: err.message,
+      message: getPublicErrorMessage(err, 'Failed to retrieve database backup status'),
     });
   }
 };
@@ -371,8 +371,7 @@ export const createServerSnapshot = async (req: Request, res: Response): Promise
     console.error('Error creating backup snapshot:', err);
     res.status(500).json({
       success: false,
-      message: 'Failed to create database snapshot',
-      error: err.message,
+      message: getPublicErrorMessage(err, 'Failed to create database snapshot'),
     });
   }
 };
@@ -395,8 +394,7 @@ export const downloadLiveBackup = async (req: Request, res: Response): Promise<v
     console.error('Error downloading backup:', err);
     res.status(500).json({
       success: false,
-      message: 'Failed to export database backup',
-      error: err.message,
+      message: getPublicErrorMessage(err, 'Failed to export database backup'),
     });
   }
 };
@@ -413,7 +411,7 @@ export const downloadSnapshotFile = async (req: Request, res: Response): Promise
     res.download(fullPath, path.basename(fullPath));
   } catch (err: any) {
     console.error('Error downloading snapshot:', err);
-    res.status(500).json({ success: false, message: 'Failed to download snapshot', error: err.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(err, 'Failed to download snapshot') });
   }
 };
 
@@ -430,7 +428,7 @@ export const deleteSnapshotFile = async (req: Request, res: Response): Promise<v
     res.status(200).json({ success: true, message: `Snapshot "${path.basename(fullPath)}" deleted.` });
   } catch (err: any) {
     console.error('Error deleting snapshot:', err);
-    res.status(500).json({ success: false, message: 'Failed to delete snapshot', error: err.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(err, 'Failed to delete snapshot') });
   }
 };
 
@@ -470,7 +468,7 @@ export const restoreFromSnapshot = async (req: Request, res: Response): Promise<
     console.error('Error restoring from snapshot:', err);
     res.status(500).json({
       success: false,
-      message: err.message || 'Failed to restore database from snapshot',
+      message: getPublicErrorMessage(err, 'Failed to restore database from snapshot'),
     });
   }
 };
@@ -521,7 +519,7 @@ export const restoreFromUpload = async (req: Request, res: Response): Promise<vo
     console.error('Error restoring from uploaded backup:', err);
     res.status(500).json({
       success: false,
-      message: err.message || 'Failed to restore database from uploaded file',
+      message: getPublicErrorMessage(err, 'Failed to restore database from uploaded file'),
     });
   }
 };

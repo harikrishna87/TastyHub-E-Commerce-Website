@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
+import { CheckoutPageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import axios from 'axios';
 import { Button } from 'primereact/button';
 import { InputText } from 'primereact/inputtext';
@@ -88,7 +89,7 @@ const CheckoutPage: React.FC = () => {
 
   useEffect(() => {
     if (!auth?.isAuthenticated) {
-      navigate('/');
+      navigate('/user/home', { replace: true });
       return;
     }
 
@@ -140,8 +141,11 @@ const CheckoutPage: React.FC = () => {
       });
 
       if (cartRes.status === 401) {
-        auth.logout?.();
-        navigate('/');
+        if (auth.logout) {
+          await auth.logout('/user/home');
+        } else {
+          navigate('/user/home', { replace: true });
+        }
         return;
       }
 
@@ -165,8 +169,11 @@ const CheckoutPage: React.FC = () => {
       });
 
       if (userRes.status === 401) {
-        auth.logout?.();
-        navigate('/');
+        if (auth.logout) {
+          await auth.logout('/user/home');
+        } else {
+          navigate('/user/home', { replace: true });
+        }
         return;
       }
 
@@ -438,10 +445,14 @@ const CheckoutPage: React.FC = () => {
 
     try {
       setPlacingOrder(true);
-      const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`);
+      const rzpConfig = {
+        headers: { Authorization: `Bearer ${auth.token}` },
+        withCredentials: true,
+      };
+      const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`, rzpConfig);
       const razorpayKey = keyRes.data.key;
 
-      const processRes = await axios.post(`${backendUrl}/razorpay/payment/process`, { amount: finalPayable }, { withCredentials: true });
+      const processRes = await axios.post(`${backendUrl}/razorpay/payment/process`, { amount: finalPayable }, rzpConfig);
       const rzpOrder = processRes.data.order;
 
       const options = {
@@ -490,12 +501,7 @@ const CheckoutPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading Checkout Details...</span>
-      </div>
-    );
+    return <CheckoutPageSkeleton />;
   }
 
   const { subtotal, delivery, couponDiscount, giftCardDeduction, walletDeduction, finalPayable } = getTotals();

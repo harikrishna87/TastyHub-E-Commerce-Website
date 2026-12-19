@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../../context/AuthContext';
+import { DeliveryDashboardSkeleton } from '../../Components/Skeletons/PageSkeletons';
 
 import { InputSwitch } from 'primereact/inputswitch';
 import { Card } from 'primereact/card';
@@ -385,7 +385,6 @@ const OrderCountdown: React.FC<{ createdAt: string; onExpire: () => void }> = ({
 
 const DeliveryDashboard: React.FC = () => {
   const authContext = useContext(AuthContext);
-  const navigate = useNavigate();
 
   const [profileData, setProfileData] = useState<any>(null);
 
@@ -818,18 +817,14 @@ const DeliveryDashboard: React.FC = () => {
 
   const handleLogout = async () => {
     if (authContext?.logout) {
-      await authContext.logout();
+      await authContext.logout('/delivery/auth');
+      return;
     }
-    navigate('/');
+    window.location.replace('/delivery/auth');
   };
 
   if (loading && allOrders.length === 0) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', flexDirection: 'column', backgroundColor: '#f8fafc', color: '#15803d' }}>
-        <i className="pi pi-spinner pi-spin" style={{ fontSize: '2.5rem', color: '#15803d' }} />
-        <p style={{ marginTop: '16px', color: '#15803d', fontWeight: 600, fontFamily: 'Outfit, sans-serif' }}>Syncing carrier terminal logistics...</p>
-      </div>
-    );
+    return <DeliveryDashboardSkeleton />;
   }
 
   const totalCompletedDeliveries = completedOrders.length;

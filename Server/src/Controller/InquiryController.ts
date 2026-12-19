@@ -1,26 +1,42 @@
 import { Request, Response } from 'express';
+import { Types } from 'mongoose';
 import Inquiry from '../Models/Inquiry';
 import EmailService from '../Utils/EmailService';
+import { getPublicErrorMessage, isNonEmptyString, isValidEmail } from '../Utils/security';
 
 export const createInquiry = async (req: Request, res: Response): Promise<void> => {
   try {
     const { fullname, email, phone, preferredDish, dietaryRestrictions, orderType, message, guestCount, eventDate } = req.body;
 
-    if (!fullname || !email || !phone || !preferredDish || !dietaryRestrictions || !orderType || !message) {
-      res.status(400).json({ success: false, message: 'All fields are required.' });
+    if (
+      !isNonEmptyString(fullname) ||
+      !isValidEmail(email) ||
+      !isNonEmptyString(phone) ||
+      !isNonEmptyString(preferredDish) ||
+      !isNonEmptyString(dietaryRestrictions) ||
+      !isNonEmptyString(orderType) ||
+      !isNonEmptyString(message)
+    ) {
+      res.status(400).json({ success: false, message: 'Please provide valid values for all required fields.' });
+      return;
+    }
+
+    const parsedGuestCount = guestCount !== undefined ? Math.floor(Number(guestCount)) : 1;
+    if (!Number.isFinite(parsedGuestCount) || parsedGuestCount < 1 || parsedGuestCount > 5000) {
+      res.status(400).json({ success: false, message: 'Guest count must be a valid number between 1 and 5000.' });
       return;
     }
 
     const newInquiry = new Inquiry({
-      fullname,
-      email,
-      phone,
-      preferredDish,
-      dietaryRestrictions,
-      orderType,
-      message,
-      guestCount: guestCount || 1,
-      eventDate: eventDate || '',
+      fullname: fullname.trim().slice(0, 100),
+      email: email.trim().toLowerCase(),
+      phone: phone.trim().slice(0, 25),
+      preferredDish: preferredDish.trim().slice(0, 150),
+      dietaryRestrictions: dietaryRestrictions.trim().slice(0, 150),
+      orderType: orderType.trim().slice(0, 80),
+      message: message.trim().slice(0, 2000),
+      guestCount: parsedGuestCount,
+      eventDate: typeof eventDate === 'string' ? eventDate.trim().slice(0, 40) : '',
     });
 
     await newInquiry.save();
@@ -37,8 +53,7 @@ export const createInquiry = async (req: Request, res: Response): Promise<void> 
     console.error('❌ Create inquiry error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to submit contact inquiry.',
-      error: error.message || error,
+      message: getPublicErrorMessage(error, 'Failed to submit contact inquiry.'),
     });
   }
 };
@@ -54,8 +69,7 @@ export const getInquiries = async (req: Request, res: Response): Promise<void> =
     console.error('❌ Fetch inquiries error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to retrieve inquiries.',
-      error: error.message || error,
+      message: getPublicErrorMessage(error, 'Failed to retrieve inquiries.'),
     });
   }
 };
@@ -65,8 +79,13 @@ export const replyToInquiry = async (req: Request, res: Response): Promise<void>
     const { id } = req.params;
     const { replyMessage } = req.body;
 
-    if (!replyMessage || replyMessage.trim() === '') {
-      res.status(400).json({ success: false, message: 'Reply message cannot be empty.' });
+    if (!Types.ObjectId.isValid(id)) {
+      res.status(400).json({ success: false, message: 'Invalid inquiry ID format.' });
+      return;
+    }
+
+    if (!isNonEmptyString(replyMessage) || replyMessage.trim().length > 3000) {
+      res.status(400).json({ success: false, message: 'Reply message must be non-empty and under 3000 characters.' });
       return;
     }
 
@@ -76,11 +95,12 @@ export const replyToInquiry = async (req: Request, res: Response): Promise<void>
       return;
     }
 
+    const cleanReply = replyMessage.trim();
     inquiry.status = 'Replied';
-    inquiry.adminReply = replyMessage;
+    inquiry.adminReply = cleanReply;
     await inquiry.save();
 
-    EmailService.sendInquiryReplyToCustomer(inquiry, replyMessage).catch((emailErr) => {
+    EmailService.sendInquiryReplyToCustomer(inquiry, cleanReply).catch((emailErr) => {
       console.error('❌ Failed to email admin response to customer:', emailErr);
     });
 
@@ -93,8 +113,7 @@ export const replyToInquiry = async (req: Request, res: Response): Promise<void>
     console.error('❌ Reply inquiry error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to send reply to customer.',
-      error: error.message || error,
+      message: getPublicErrorMessage(error, 'Failed to send reply to customer.'),
     });
   }
 };

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { LegalPageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { Card } from 'primereact/card';
 import { Accordion, AccordionTab } from 'primereact/accordion';
 import { BreadCrumb } from 'primereact/breadcrumb';
@@ -153,20 +154,7 @@ const FAQ: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        minHeight: '75vh',
-        flexDirection: 'column',
-        gap: '1rem',
-        backgroundColor: 'transparent'
-      }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading FAQ...</span>
-      </div>
-    );
+    return <LegalPageSkeleton />;
   }
 
   return (

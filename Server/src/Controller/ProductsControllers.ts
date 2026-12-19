@@ -1,6 +1,8 @@
 import { Request, Response, RequestHandler } from 'express';
+import { Types } from 'mongoose';
 import Product from '../Models/Products';
 import Discount from '../Models/Discount';
+import { getPublicErrorMessage } from '../Utils/security';
 
 const applyActiveDiscounts = async (productsList: any[]) => {
     try {
@@ -72,7 +74,18 @@ const applyDiscountToSingleProduct = async (product: any) => {
 
 export const CreateProduct: RequestHandler = async (req: Request, res: Response) => {
     try {
-        const product = new Product(req.body);
+        const { title, description, price, category, image, rating, ingredients, calories, ageRecommendation } = req.body;
+        const product = new Product({
+            title,
+            description,
+            price,
+            category,
+            image,
+            rating,
+            ingredients,
+            calories,
+            ageRecommendation,
+        });
         await product.save();
         res.status(201).json({
             success: true,
@@ -83,7 +96,7 @@ export const CreateProduct: RequestHandler = async (req: Request, res: Response)
         res.status(400).json({ 
             success: false, 
             message: 'Failed to create product', 
-            error: error.message 
+            error: getPublicErrorMessage(error, 'Invalid product data')
         });
     }
 };
@@ -101,7 +114,7 @@ export const GetAllProducts: RequestHandler = async (req: Request, res: Response
         res.status(500).json({ 
             success: false, 
             message: 'Failed to fetch products', 
-            error: error.message 
+            error: getPublicErrorMessage(error, 'Failed to fetch products')
         });
     }
 };
@@ -109,7 +122,18 @@ export const GetAllProducts: RequestHandler = async (req: Request, res: Response
 export const UpdateProduct: RequestHandler = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const updatedProduct = await Product.findByIdAndUpdate(id, req.body, {
+        if (!Types.ObjectId.isValid(id)) {
+            res.status(400).json({ success: false, message: 'Invalid product ID format' });
+            return;
+        }
+        const allowedFields = ['title', 'description', 'price', 'category', 'image', 'rating', 'ingredients', 'calories', 'ageRecommendation'] as const;
+        const updateData: Record<string, any> = {};
+        for (const field of allowedFields) {
+            if (req.body[field] !== undefined) {
+                updateData[field] = req.body[field];
+            }
+        }
+        const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
             new: true,
             runValidators: true,
         });
@@ -128,7 +152,7 @@ export const UpdateProduct: RequestHandler = async (req: Request, res: Response)
         res.status(400).json({ 
             success: false, 
             message: 'Failed to update product', 
-            error: error.message 
+            error: getPublicErrorMessage(error, 'Invalid product data')
         });
     }
 };
@@ -136,6 +160,10 @@ export const UpdateProduct: RequestHandler = async (req: Request, res: Response)
 export const DeleteProduct: RequestHandler = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
+        if (!Types.ObjectId.isValid(id)) {
+            res.status(400).json({ success: false, message: 'Invalid product ID format' });
+            return;
+        }
         const deletedProduct = await Product.findByIdAndDelete(id);
 
         if (!deletedProduct) {
@@ -151,7 +179,7 @@ export const DeleteProduct: RequestHandler = async (req: Request, res: Response)
         res.status(500).json({ 
             success: false, 
             message: 'Failed to delete product', 
-            error: error.message 
+            error: getPublicErrorMessage(error, 'Failed to delete product')
         });
     }
 };
@@ -159,6 +187,10 @@ export const DeleteProduct: RequestHandler = async (req: Request, res: Response)
 export const GetProductById: RequestHandler = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
+        if (!Types.ObjectId.isValid(id)) {
+            res.status(400).json({ success: false, message: 'Invalid product ID format' });
+            return;
+        }
         const product = await Product.findById(id);
 
         if (!product) {
@@ -176,7 +208,7 @@ export const GetProductById: RequestHandler = async (req: Request, res: Response
         res.status(500).json({ 
             success: false, 
             message: 'Failed to fetch product', 
-            error: error.message 
+            error: getPublicErrorMessage(error, 'Failed to fetch product')
         });
     }
 };

@@ -12,6 +12,8 @@ import { Rating } from 'primereact/rating';
 import { IconField } from 'primereact/iconfield';
 import { InputIcon } from 'primereact/inputicon';
 import { AuthContext } from '../../context/AuthContext';
+import { ProfilePageSkeleton } from '../../Components/Skeletons/PageSkeletons';
+import { Skel, SkelLines } from '../../Components/Skeletons/SkeletonPrimitives';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { formatDate } from '../../utils/dateFormatter';
 import { OrderDeliveryStatus } from '../../types';
@@ -669,10 +671,14 @@ const ProfilePage: React.FC = () => {
 
     try {
       setPurchasing(true);
-      const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`);
+      const rzpConfig = {
+        headers: { Authorization: `Bearer ${authContext?.token}` },
+        withCredentials: true,
+      };
+      const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`, rzpConfig);
       const razorpayKey = keyRes.data.key;
 
-      const processRes = await axios.post(`${backendUrl}/razorpay/payment/process`, { amount }, { withCredentials: true });
+      const processRes = await axios.post(`${backendUrl}/razorpay/payment/process`, { amount }, rzpConfig);
       if (!processRes.data.success) {
         throw new Error('Razorpay process failed');
       }
@@ -1108,12 +1114,7 @@ const ProfilePage: React.FC = () => {
   };
 
   if (fetchLoading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '65vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '2.5rem', color: '#15803d' }} />
-        <span style={{ color: '#15803d', fontWeight: 600 }}>Loading profile dashboard...</span>
-      </div>
-    );
+    return <ProfilePageSkeleton />;
   }
 
   const hasAddress = Boolean(profileData?.shippingAddress && Object.values(profileData.shippingAddress).some(val => typeof val === 'string' && val.trim().length > 0));
@@ -1915,8 +1916,15 @@ const ProfilePage: React.FC = () => {
               </div>
 
               {loadingCoupons ? (
-                <div style={{ textAlign: 'center', padding: '3rem' }}>
-                  <i className="pi pi-spin pi-spinner" style={{ fontSize: '2rem', color: '#15803d' }} />
+                <div className="profile-coupons-grid">
+                  {Array.from({ length: 3 }).map((_, ci) => (
+                    <div key={ci} className="profile-coupon-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <Skel width={64} height={20} radius={10} variant="green" />
+                      <Skel width="70%" height={22} />
+                      <SkelLines count={2} height={12} gap={6} lastWidth="60%" />
+                      <Skel width="100%" height={36} radius={8} variant="green" />
+                    </div>
+                  ))}
                 </div>
               ) : coupons.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '3.5rem 1rem', background: '#f8fafc', borderRadius: '12px', border: '1px dashed #cbd5e1' }}>

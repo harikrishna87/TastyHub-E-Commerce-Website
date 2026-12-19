@@ -7,6 +7,7 @@ import { Button } from 'primereact/button';
 import { Tag } from 'primereact/tag';
 import { Dropdown } from 'primereact/dropdown';
 import { Toast } from 'primereact/toast';
+import { AdminTablePageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 
 interface Rating {
   rate: number;
@@ -299,12 +300,7 @@ const ProductsPage: React.FC = () => {
   );
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading Products Catalog...</span>
-      </div>
-    );
+    return <AdminTablePageSkeleton statCards={0} columns={7} rows={10} actionCount={1} />;
   }
 
   return (

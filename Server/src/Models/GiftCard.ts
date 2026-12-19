@@ -39,6 +39,12 @@ const GiftCardSchema: Schema = new Schema<IGiftCard>({
   redeemedToWallet: {
     type: Boolean,
     default: false
+  },
+  paymentId: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true
   }
 }, { timestamps: true });
 

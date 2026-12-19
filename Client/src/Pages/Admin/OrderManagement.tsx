@@ -6,6 +6,7 @@ import { Button } from 'primereact/button';
 import { Tag } from 'primereact/tag';
 import { Dropdown } from 'primereact/dropdown';
 import { AuthContext } from '../../context/AuthContext';
+import { AdminTablePageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import axios from 'axios';
 import { Toast } from 'primereact/toast';
 import { IOrder, OrderDeliveryStatus } from '../../types';
@@ -403,12 +404,7 @@ const OrderManagement: React.FC = () => {
   );
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading Orders...</span>
-      </div>
-    );
+    return <AdminTablePageSkeleton statCards={0} columns={8} rows={10} actionCount={0} />;
   }
 
   const sortedOrders = [...orders].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

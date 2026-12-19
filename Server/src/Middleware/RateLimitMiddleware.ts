@@ -57,3 +57,27 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   store: createStore("auth"),
 });
+
+export const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: {
+    success: false,
+    message: "Too many chat messages. Please try again after 15 minutes."
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createStore("chat"),
+});
+
+export const inquiryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: {
+    success: false,
+    message: "Too many inquiry submissions. Please try again after 15 minutes."
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createStore("inquiry"),
+});

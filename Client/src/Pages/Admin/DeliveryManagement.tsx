@@ -5,6 +5,7 @@ import { Button } from 'primereact/button';
 import { Tag } from 'primereact/tag';
 import { Rating } from 'primereact/rating';
 import { AuthContext } from '../../context/AuthContext';
+import { AdminTablePageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import axios from 'axios';
 import { Toast } from 'primereact/toast';
 import { Dialog } from 'primereact/dialog';
@@ -631,12 +632,7 @@ const DeliveryManagement: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading Delivery Partners...</span>
-      </div>
-    );
+    return <AdminTablePageSkeleton statCards={0} columns={10} rows={10} actionCount={0} />;
   }
 
   return (

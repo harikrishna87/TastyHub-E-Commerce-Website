@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { HomeSkeleton } from './Skeletons/PageSkeletons';
 
 
 interface ProtectedRouteProps {
@@ -47,25 +48,16 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
   }, [isAuthenticated, isLoading, user, allowedRoles]);
 
   if (isLoading) {
-    return (
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: '80vh',
-          flexDirection: 'column',
-          gap: '1rem'
-        }}
-      >
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading user data...</span>
-      </div>
-    );
+    return <HomeSkeleton />;
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/" replace />;
+    const loginPath = allowedRoles?.includes('delivery_executive')
+      ? '/delivery/auth'
+      : allowedRoles?.includes('admin')
+      ? '/admin/auth'
+      : '/user/auth';
+    return <Navigate to={loginPath} replace />;
   }
 
   if (allowedRoles && user && !allowedRoles.includes(user.role)) {

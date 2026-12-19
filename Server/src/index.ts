@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { Request, Response, NextFunction } from "express";
 import connectDB from "./Config/Database_Connection";
 import router_cart_item from "./Routes/Routes_Cart_Items";
@@ -36,6 +37,7 @@ const requiredEnv = [
   "PORT",
   "MONGO_URI",
   "JWT_SECRET",
+  "JWT_EXPIRE",
   "RAZORPAY_API_KEY",
   "RAZORPAY_SECRET_KEY",
   "BREVO_API_KEY",
@@ -65,7 +67,10 @@ app.use(metricsMiddleware);
 connectDB();
 
 
-app.use(helmet());
+app.use(helmet({
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+}));
 
 
 

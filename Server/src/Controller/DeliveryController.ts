@@ -8,17 +8,22 @@ import { Types } from 'mongoose';
 import WithdrawalRequest from '../Models/WithdrawalRequest';
 import DeliveryReview from '../Models/DeliveryReview';
 import { createUserSession, clearUserSession } from '../Utils/sessionHelper';
+import { getPublicErrorMessage, isNonEmptyString, isValidEmail } from '../Utils/security';
 
 export const deliveryRegister = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password } = req.body;
 
-    if (!name || !email || !password) {
-      res.status(400).json({ success: false, message: 'Please enter all fields' });
+    if (!isNonEmptyString(name) || !isValidEmail(email) || !isNonEmptyString(password)) {
+      res.status(400).json({ success: false, message: 'Please enter valid name, email, and password' });
+      return;
+    }
+    if (password.length < 6 || password.length > 128) {
+      res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
       return;
     }
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: email.trim().toLowerCase() });
     if (existingUser) {
       res.status(400).json({ success: false, message: 'Account with this email already exists' });
       return;
@@ -57,7 +62,7 @@ export const deliveryRegister = async (req: Request, res: Response): Promise<voi
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -65,12 +70,12 @@ export const deliveryLogin = async (req: Request, res: Response): Promise<void> 
   try {
     const { email, password, rememberMe } = req.body;
 
-    if (!email || !password) {
-      res.status(400).json({ success: false, message: 'Please enter email and password' });
+    if (!isValidEmail(email) || !isNonEmptyString(password)) {
+      res.status(400).json({ success: false, message: 'Please enter valid email and password' });
       return;
     }
 
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
     if (!user || user.role !== 'delivery_executive') {
       res.status(401).json({ success: false, message: 'Invalid credentials or you are not a delivery partner' });
       return;
@@ -115,7 +120,7 @@ export const deliveryLogin = async (req: Request, res: Response): Promise<void> 
     const rememberToken = await createUserSession(user._id as any, req, res, rememberMe);
     sendToken(user, 200, res, rememberMe, rememberToken);
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -154,7 +159,7 @@ export const getAvailableOrders = async (req: Request, res: Response): Promise<v
       orders
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -174,7 +179,7 @@ export const getMyAcceptedOrders = async (req: Request, res: Response): Promise<
       orders
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -219,7 +224,7 @@ export const acceptOrder = async (req: Request, res: Response): Promise<void> =>
       order: populatedOrder
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -268,7 +273,7 @@ export const deliverOrder = async (req: Request, res: Response): Promise<void> =
       order: populatedOrder
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -317,7 +322,6 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
     }
 
     if (status === 'Delivered') {
-      // Delivery Executive commissions are calculated dynamically from completed orders, no wallet Balance update needed.
     }
 
     order.deliveryStatus = status;
@@ -335,7 +339,7 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
       order: populatedOrder
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -399,7 +403,7 @@ export const adminGetDeliveryExecutives = async (req: Request, res: Response): P
       executives: executivesWithStats
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -415,6 +419,11 @@ export const adminUpdateDEStatus = async (req: Request, res: Response): Promise<
 
     if (!['Approved', 'Rejected'].includes(status)) {
       res.status(400).json({ success: false, message: 'Invalid status. Must be Approved or Rejected' });
+      return;
+    }
+
+    if (!Types.ObjectId.isValid(id)) {
+      res.status(400).json({ success: false, message: 'Invalid delivery partner ID' });
       return;
     }
 
@@ -435,7 +444,7 @@ export const adminUpdateDEStatus = async (req: Request, res: Response): Promise<
       executive
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -448,7 +457,8 @@ export const requestWithdrawal = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    if (!amount || amount < 100 || !paymentDetails) {
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 100 || !isNonEmptyString(paymentDetails)) {
       res.status(400).json({ success: false, message: 'Please provide withdrawal amount (minimum ₹100) and bank account details.' });
       return;
     }
@@ -473,15 +483,15 @@ export const requestWithdrawal = async (req: Request, res: Response): Promise<vo
 
     const withdrawableBalance = Math.max(0, lifetimeEarnings - totalWithdrawnOrPending);
 
-    if (withdrawableBalance < amount) {
+    if (withdrawableBalance < parsedAmount) {
       res.status(400).json({ success: false, message: `Insufficient earnings balance. Available balance: ₹${withdrawableBalance.toFixed(2)}` });
       return;
     }
 
     const request = await WithdrawalRequest.create({
       deliveryExecutive: req.user._id as Types.ObjectId,
-      amount,
-      paymentDetails,
+      amount: parsedAmount,
+      paymentDetails: paymentDetails.trim().slice(0, 500),
       status: 'Pending',
     });
 
@@ -489,10 +499,10 @@ export const requestWithdrawal = async (req: Request, res: Response): Promise<vo
       success: true,
       message: 'Withdrawal request submitted successfully!',
       request,
-      walletBalance: withdrawableBalance - amount
+      walletBalance: withdrawableBalance - parsedAmount
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -510,7 +520,7 @@ export const getMyWithdrawals = async (req: Request, res: Response): Promise<voi
       requests
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -530,7 +540,7 @@ export const adminGetWithdrawalRequests = async (req: Request, res: Response): P
       requests
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };
 
@@ -546,6 +556,11 @@ export const adminUpdateWithdrawalStatus = async (req: Request, res: Response): 
 
     if (!['Approved', 'Rejected'].includes(status)) {
       res.status(400).json({ success: false, message: 'Invalid status. Must be Approved or Rejected' });
+      return;
+    }
+
+    if (!Types.ObjectId.isValid(id)) {
+      res.status(400).json({ success: false, message: 'Invalid withdrawal request ID' });
       return;
     }
 
@@ -579,6 +594,6 @@ export const adminUpdateWithdrawalStatus = async (req: Request, res: Response): 
       request
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
 };

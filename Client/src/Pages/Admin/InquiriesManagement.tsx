@@ -5,7 +5,7 @@ import { Card } from 'primereact/card';
 import { InputText } from 'primereact/inputtext';
 import { Button } from 'primereact/button';
 import { Tag } from 'primereact/tag';
-import { ProgressSpinner } from 'primereact/progressspinner';
+import { AdminInquiriesSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { formatDate } from '../../utils/dateFormatter';
 
 const InquiriesManagement: React.FC = () => {
@@ -76,11 +76,7 @@ const InquiriesManagement: React.FC = () => {
   const totalPages = Math.ceil(inquiries.length / itemsPerPage);
 
   if (loading) {
-    return (
-      <div className="flex justify-content-center align-items-center" style={{ minHeight: '400px' }}>
-        <ProgressSpinner style={{ width: '50px', height: '50px' }} strokeWidth="8" fill="var(--surface-ground)" animationDuration=".5s" />
-      </div>
-    );
+    return <AdminInquiriesSkeleton />;
   }
 
   return (

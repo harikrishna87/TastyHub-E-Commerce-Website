@@ -10,6 +10,7 @@ import Testimonials from '../../Components/Testimonials';
 import ProductSelection from '../../Components/ProductSelection';
 import FeaturedProducts from '../../Components/FeaturedProducts';
 import FeaturedRestaurants from '../../Components/FeaturedRestaurants';
+import { HomeSkeleton } from '../../Components/Skeletons/PageSkeletons';
 
 interface Product {
   _id: string;
@@ -310,12 +311,7 @@ export default function Homepage() {
   };
 
   if (loading) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#52c41a' }} />
-        <span style={{ color: '#52c41a', fontWeight: 600 }}>Loading delicious menus...</span>
-      </div>
-    );
+    return <HomeSkeleton />;
   }
 
   if (error) {

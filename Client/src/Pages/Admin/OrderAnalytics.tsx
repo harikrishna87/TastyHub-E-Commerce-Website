@@ -8,6 +8,7 @@ import { Button } from 'primereact/button';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { AuthContext } from '../../context/AuthContext';
+import { AdminAnalyticsSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { formatDate } from '../../utils/dateFormatter';
 
 const THEME_PALETTE = [
@@ -633,12 +634,7 @@ const OrderAnalytics: React.FC = () => {
   });
 
   if (loading && !data) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#15803d' }} />
-        <span style={{ color: '#15803d', fontWeight: 600 }}>Analyzing Business Statistics...</span>
-      </div>
-    );
+    return <AdminAnalyticsSkeleton />;
   }
 
   const showSales = activeTab === 'all' || activeTab === 'sales';

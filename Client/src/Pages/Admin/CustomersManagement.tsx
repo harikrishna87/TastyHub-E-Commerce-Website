@@ -9,6 +9,7 @@ import { Avatar } from 'primereact/avatar';
 import { Tag } from 'primereact/tag';
 import { InputText } from 'primereact/inputtext';
 import { AuthContext } from '../../context/AuthContext';
+import { AdminTablePageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { formatDate } from '../../utils/dateFormatter';
 
 interface ICustomer {
@@ -290,12 +291,7 @@ const CustomersManagement: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading Customers Database...</span>
-      </div>
-    );
+    return <AdminTablePageSkeleton statCards={0} columns={8} rows={10} actionCount={0} />;
   }
 
   return (

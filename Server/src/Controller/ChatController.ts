@@ -9,11 +9,12 @@ import Cart from '../Models/Cart_Items';
 import jwt from 'jsonwebtoken';
 import User from '../Models/Users';
 import ChatHistory from '../Models/ChatHistory';
+import { escapeRegex, getPublicErrorMessage, isNonEmptyString } from '../Utils/security';
 
 const getGeminiClient = () => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') {
-    throw new Error('Google Gemini API Key is missing or invalid. Please configure GEMINI_API_KEY in Server/.env');
+    throw new Error('AI service is temporarily unavailable.');
   }
   return new GoogleGenAI({ apiKey });
 };
@@ -39,10 +40,17 @@ export const handleChat = async (req: Request, res: Response): Promise<void> => 
   try {
     const { message, history } = req.body;
 
-    if (!message) {
+    if (!isNonEmptyString(message)) {
       res.status(400).json({ success: false, message: 'Message is required.' });
       return;
     }
+
+    if (message.length > 2000) {
+      res.status(400).json({ success: false, message: 'Message is too long (maximum 2000 characters).' });
+      return;
+    }
+
+    const sanitizedMessage = message.trim();
 
     let ai;
     try {
@@ -153,16 +161,16 @@ ${faqsContext}
     const contents: any[] = [];
 
     if (Array.isArray(history)) {
-      history.forEach((h: any) => {
-        if (h.role && h.parts && h.parts[0] && h.parts[0].text) {
+      history.slice(-20).forEach((h: any) => {
+        if (h?.role && h?.parts && h.parts[0] && typeof h.parts[0].text === 'string') {
           contents.push({
             role: h.role === 'bot' || h.role === 'model' ? 'model' : 'user',
-            parts: [{ text: h.parts[0].text }],
+            parts: [{ text: h.parts[0].text.slice(0, 2000) }],
           });
-        } else if (h.role && h.content) {
+        } else if (h?.role && typeof h?.content === 'string') {
           contents.push({
             role: h.role === 'bot' || h.role === 'model' ? 'model' : 'user',
-            parts: [{ text: h.content }],
+            parts: [{ text: h.content.slice(0, 2000) }],
           });
         }
       });
@@ -170,7 +178,7 @@ ${faqsContext}
 
     contents.push({
       role: 'user',
-      parts: [{ text: message }],
+      parts: [{ text: sanitizedMessage }],
     });
 
     const response = await ai.models.generateContent({
@@ -178,7 +186,7 @@ ${faqsContext}
       contents,
       config: {
         systemInstruction: systemPrompt,
-        temperature: 0.2, // Low temperature for factual consistency
+        temperature: 0.2,
         maxOutputTokens: 800,
         responseMimeType: 'application/json',
         responseSchema: {
@@ -240,8 +248,10 @@ ${faqsContext}
 
             for (const act of cartActions) {
               const { productName, quantity = 1 } = act;
+              if (typeof productName !== 'string' || !productName.trim()) continue;
+              const safeQty = Math.min(20, Math.max(1, Math.floor(Number(quantity) || 1)));
 
-              const foundProduct = await Product.findOne({ title: new RegExp('^' + productName.trim() + '$', 'i') });
+              const foundProduct = await Product.findOne({ title: new RegExp('^' + escapeRegex(productName.trim()) + '$', 'i') });
 
               if (!foundProduct) {
                 notFoundItems.push(productName);
@@ -251,7 +261,7 @@ ${faqsContext}
                   image: foundProduct.image,
                   category: foundProduct.category,
                   description: foundProduct.description || '',
-                  quantity: quantity || 1,
+                  quantity: safeQty,
                   original_price: foundProduct.price,
                   discount_price: foundProduct.price,
                 };
@@ -331,8 +341,7 @@ ${faqsContext}
     console.error('❌ Chatbot controller error:', error);
     res.status(500).json({
       success: false,
-      message: 'An error occurred while communicating with the AI chatbot.',
-      error: error.message || error,
+      message: getPublicErrorMessage(error, 'An error occurred while communicating with the AI chatbot.'),
     });
   }
 };
@@ -361,8 +370,7 @@ export const getChatHistory = async (req: Request, res: Response): Promise<void>
     console.error('❌ Fetch chat history error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch chat history.',
-      error: error.message || error,
+      message: getPublicErrorMessage(error, 'Failed to fetch chat history.'),
     });
   }
 };
@@ -384,8 +392,7 @@ export const clearChatHistory = async (req: Request, res: Response): Promise<voi
     console.error('❌ Clear chat history error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to clear chat history.',
-      error: error.message || error,
+      message: getPublicErrorMessage(error, 'Failed to clear chat history.'),
     });
   }
 };

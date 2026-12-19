@@ -6,6 +6,7 @@ import User from '../Models/Users';
 import Product from '../Models/Products';
 import Order from '../Models/Orders';
 import Restaurant from '../Models/Restaurant';
+import { getPublicErrorMessage } from '../Utils/security';
 
 export const getSystemStats = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -103,8 +104,7 @@ export const getSystemStats = async (req: Request, res: Response): Promise<void>
     console.error('Error fetching system stats:', err);
     res.status(500).json({
       success: false,
-      message: 'Failed to retrieve system statistics',
-      error: err.message,
+      message: getPublicErrorMessage(err, 'Failed to retrieve system statistics'),
     });
   }
 };

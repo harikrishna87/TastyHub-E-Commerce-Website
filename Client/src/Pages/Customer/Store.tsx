@@ -10,6 +10,8 @@ import { InputNumber } from 'primereact/inputnumber';
 import { InputText } from 'primereact/inputtext';
 import axios from 'axios';
 import { AuthContext } from '../../context/AuthContext';
+import { StoreSkeleton } from '../../Components/Skeletons/PageSkeletons';
+import { Skel, SkelCircle, SkelLines, SkelProductDetailModal } from '../../Components/Skeletons/SkeletonPrimitives';
 import { formatDate } from '../../utils/dateFormatter';
 
 interface Product {
@@ -791,12 +793,7 @@ const Store: React.FC = () => {
 
 
     if (loading) {
-        return (
-            <div style={{ minHeight: '100vh', backgroundColor: 'transparent', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: '1rem' }}>
-                <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-                <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading your Store Page...</span>
-            </div>
-        );
+        return <StoreSkeleton />;
     }
 
     const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
@@ -1486,10 +1483,7 @@ const Store: React.FC = () => {
                 modal
             >
                 {modalLoading ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '50px' }}>
-                        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-                        <p style={{ marginTop: '16px', color: '#22c55e', fontWeight: 600 }}>Loading product details...</p>
-                    </div>
+                    <SkelProductDetailModal />
                 ) : selectedProduct ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '10px 0' }}>
                         <div style={{
@@ -1616,7 +1610,18 @@ const Store: React.FC = () => {
                                 <strong style={{ color: '#22c55e', display: 'block', marginBottom: '8px' }}>Customer Reviews & Ratings:</strong>
                                 {loadingReviews ? (
                                     <div style={{ padding: '10px 0', color: '#6b7280', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <i className="pi pi-spin pi-spinner" /> Loading customer reviews...
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '8px 0' }}>
+                                            {Array.from({ length: 2 }).map((_, ri) => (
+                                                <div key={ri} style={{ border: '1px solid #f1f5f9', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                                        <SkelCircle size={32} />
+                                                        <Skel width={120} height={13} />
+                                                        <Skel width={70} height={12} style={{ marginLeft: 'auto' }} />
+                                                    </div>
+                                                    <SkelLines count={2} height={11} gap={6} lastWidth="75%" />
+                                                </div>
+                                            ))}
+                                        </div>
                                     </div>
                                 ) : productReviews.length === 0 ? (
                                     <div style={{ padding: '12px', background: '#f9fafb', borderRadius: '8px', color: '#9ca3af', fontSize: '13px', fontStyle: 'italic' }}>

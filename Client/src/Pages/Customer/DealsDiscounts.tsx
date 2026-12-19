@@ -9,6 +9,7 @@ import { Paginator } from 'primereact/paginator';
 import { Dialog } from 'primereact/dialog';
 import { Rating } from 'primereact/rating';
 import { AuthContext } from '../../context/AuthContext';
+import { DealsDiscountsContentSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { formatDate } from '../../utils/dateFormatter';
 
 interface Coupon {
@@ -353,10 +354,7 @@ export default function DealsDiscounts() {
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '4rem 0' }}>
-            <i className="pi pi-spin pi-spinner" style={{ fontSize: '2.5rem', color: '#22c55e' }} />
-            <p style={{ color: '#64748b', marginTop: '1rem', fontWeight: 600 }}>Fetching latest offers...</p>
-          </div>
+          <DealsDiscountsContentSkeleton />
         ) : (
           <div>
             <div style={{ marginBottom: '4rem' }}>

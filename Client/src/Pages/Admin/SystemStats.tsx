@@ -5,6 +5,7 @@ import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import { Tag } from 'primereact/tag';
 import { AuthContext } from '../../context/AuthContext';
+import { AdminSystemStatsSkeleton } from '../../Components/Skeletons/PageSkeletons';
 
 interface SystemStatsData {
   health: {
@@ -308,12 +309,7 @@ const SystemStats: React.FC = () => {
   };
 
   if (loading && !stats) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#15803d' }} />
-        <span style={{ color: '#15803d', fontWeight: 600 }}>Gathering System Statistics...</span>
-      </div>
-    );
+    return <AdminSystemStatsSkeleton />;
   }
 
   const databaseReadyStateText = (state: number): string => {

@@ -15,6 +15,9 @@ import { OAuth2Client } from 'google-auth-library';
 import SystemSettings from '../Models/SystemSettings';
 import UserSession from '../Models/UserSession';
 import { createUserSession, clearUserSession } from '../Utils/sessionHelper';
+import bcrypt from 'bcryptjs';
+import { Types } from 'mongoose';
+import { escapeHtml, getPublicErrorMessage, isNonEmptyString, isValidEmail, safeStringEqual } from '../Utils/security';
 
 dotenv.config();
 
@@ -94,7 +97,7 @@ const sendOTPEmail = async (email: string, otp: string, name: string): Promise<v
       <div class="email-container">
         <div class="content">
           <div class="logo"><div class="logo-text">OTP For Email Verification</div></div>
-          <p class="greeting">Hello ${name},</p>
+          <p class="greeting">Hello ${escapeHtml(name)},</p>
           <p class="message">Thank you for signing up with TastyHub! We're excited to have you on board.</p>
           <p class="message">To complete your registration and verify your email address, please use the verification code below:</p>
           <div class="otp-section">
@@ -164,7 +167,7 @@ const sendPasswordResetOTPEmail = async (email: string, otp: string, name: strin
       <div class="email-container">
         <div class="content">
           <div class="logo"><div class="logo-text">Password Reset OTP</div></div>
-          <p class="greeting">Hello ${name},</p>
+          <p class="greeting">Hello ${escapeHtml(name)},</p>
           <p class="message">We received a request to reset your TastyHub password. Use the verification code below to proceed:</p>
           <div class="otp-section">
             <div class="otp-label">Password Reset Code</div>
@@ -236,7 +239,7 @@ const sendWelcomeEmail = async (email: string, name: string): Promise<void> => {
       <div class="email-container">
         <div class="content">
           <div class="logo"><div class="logo-text">TastyHub</div></div>
-          <p class="greeting">Hello ${name},</p>
+          <p class="greeting">Hello ${escapeHtml(name)},</p>
           <p class="message">We're thrilled to welcome you to TastyHub! Your account has been successfully created.</p>
           <div class="welcome-section">
             <div class="welcome-title">Welcome Aboard!</div>
@@ -273,42 +276,54 @@ const sendWelcomeEmail = async (email: string, name: string): Promise<void> => {
   }
 };
 
+const MAX_OTP_ATTEMPTS = 5;
+
 const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { name, email, password } = req.body;
 
-    if (!name || !email || !password) {
-      res.status(400).json({ success: false, message: 'Please enter all fields' });
+    if (!isNonEmptyString(name) || !isValidEmail(email) || !isNonEmptyString(password)) {
+      res.status(400).json({ success: false, message: 'Please enter valid name, email, and password' });
       return;
     }
 
-    const existingUser = await User.findOne({ email });
+    const cleanName = name.trim().slice(0, 100);
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (password.length < 6 || password.length > 128) {
+      res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
+      return;
+    }
+
+    const existingUser = await User.findOne({ email: cleanEmail });
     if (existingUser) {
       res.status(400).json({ success: false, message: 'User with this email already exists' });
       return;
     }
 
+    const hashedPassword = await bcrypt.hash(password, 10);
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    await OTP.deleteMany({ email, type: 'register' });
+    await OTP.deleteMany({ email: cleanEmail, type: 'register' });
     await OTP.create({
-      email,
+      email: cleanEmail,
       otp,
-      userData: { name, email, password },
+      userData: { name: cleanName, email: cleanEmail, password: hashedPassword, passwordHashed: true },
       type: 'register',
-      expiresAt
+      expiresAt,
+      attempts: 0
     });
 
     try {
-      await sendOTPEmail(email, otp, name);
-      res.status(200).json({ success: true, message: 'OTP sent to your email. Please check your inbox.', email });
+      await sendOTPEmail(cleanEmail, otp, cleanName);
+      res.status(200).json({ success: true, message: 'OTP sent to your email. Please check your inbox.', email: cleanEmail });
     } catch (emailError: any) {
-      await OTP.deleteMany({ email, type: 'register' });
-      res.status(500).json({ success: false, message: 'Failed to send verification email. Please check your email address and try again.', error: emailError.message });
+      await OTP.deleteMany({ email: cleanEmail, type: 'register' });
+      res.status(500).json({ success: false, message: 'Failed to send verification email. Please check your email address and try again.' });
     }
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Registration failed') });
   }
 };
 
@@ -455,12 +470,13 @@ const verifyOTP = async (req: Request, res: Response, next: NextFunction): Promi
   try {
     const { email, otp } = req.body;
 
-    if (!email || !otp) {
-      res.status(400).json({ success: false, message: 'Please provide email and OTP' });
+    if (!isValidEmail(email) || !isNonEmptyString(otp)) {
+      res.status(400).json({ success: false, message: 'Please provide valid email and OTP' });
       return;
     }
 
-    const storedData = await OTP.findOne({ email, type: 'register' });
+    const cleanEmail = email.trim().toLowerCase();
+    const storedData = await OTP.findOne({ email: cleanEmail, type: 'register' });
     if (!storedData) {
       res.status(400).json({ success: false, message: 'OTP expired or invalid. Please register again.' });
       return;
@@ -472,19 +488,30 @@ const verifyOTP = async (req: Request, res: Response, next: NextFunction): Promi
       return;
     }
 
-    if (storedData.otp !== otp) {
+    if (!safeStringEqual(storedData.otp, otp.trim())) {
+      storedData.attempts = (storedData.attempts || 0) + 1;
+      if (storedData.attempts >= MAX_OTP_ATTEMPTS) {
+        await OTP.deleteOne({ _id: storedData._id });
+        res.status(400).json({ success: false, message: 'Too many invalid OTP attempts. Please register again.' });
+        return;
+      }
+      await storedData.save();
       res.status(400).json({ success: false, message: 'Invalid OTP. Please check and try again.' });
       return;
     }
 
-    const { name, email: userEmail, password } = storedData.userData as any;
+    const { name, email: userEmail, password, passwordHashed } = storedData.userData as any;
 
-    const user = await User.create({
+    const userDoc = new User({
       name,
       email: userEmail,
       password,
       role: userEmail === process.env.ADMIN_EMAIL ? 'admin' : 'user',
     });
+    if (passwordHashed) {
+      (userDoc as any).$locals.passwordAlreadyHashed = true;
+    }
+    const user = await userDoc.save();
 
     await AdminNotification.create({
       type: 'new_user',
@@ -496,7 +523,7 @@ const verifyOTP = async (req: Request, res: Response, next: NextFunction): Promi
       isRead: false,
     });
 
-    await OTP.deleteMany({ email, type: 'register' });
+    await OTP.deleteMany({ email: cleanEmail, type: 'register' });
 
     try {
       await sendWelcomeEmail(userEmail, name);
@@ -507,7 +534,7 @@ const verifyOTP = async (req: Request, res: Response, next: NextFunction): Promi
     const rememberToken = await createUserSession(user._id as any, req, res);
     sendToken(user, 201, res, true, rememberToken);
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -515,12 +542,13 @@ const resendOTP = async (req: Request, res: Response, next: NextFunction): Promi
   try {
     const { email } = req.body;
 
-    if (!email) {
-      res.status(400).json({ success: false, message: 'Please provide email' });
+    if (!isValidEmail(email)) {
+      res.status(400).json({ success: false, message: 'Please provide a valid email' });
       return;
     }
 
-    const storedData = await OTP.findOne({ email, type: 'register' });
+    const cleanEmail = email.trim().toLowerCase();
+    const storedData = await OTP.findOne({ email: cleanEmail, type: 'register' });
     if (!storedData) {
       res.status(400).json({ success: false, message: 'No pending verification for this email. Please register again.' });
       return;
@@ -531,16 +559,17 @@ const resendOTP = async (req: Request, res: Response, next: NextFunction): Promi
 
     storedData.otp = otp;
     storedData.expiresAt = expiresAt;
+    storedData.attempts = 0;
     await storedData.save();
 
     try {
-      await sendOTPEmail(email, otp, storedData.userData?.name || 'User');
+      await sendOTPEmail(cleanEmail, otp, storedData.userData?.name || 'User');
       res.status(200).json({ success: true, message: 'OTP resent successfully. Please check your email.' });
     } catch (emailError: any) {
       res.status(500).json({ success: false, message: 'Failed to resend verification email. Please try again.', error: emailError.message });
     }
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -548,12 +577,12 @@ const login = async (req: Request, res: Response, next: NextFunction): Promise<v
   try {
     const { email, password, rememberMe } = req.body;
 
-    if (!email || !password) {
-      res.status(400).json({ success: false, message: 'Please enter email and password' });
+    if (!isValidEmail(email) || !isNonEmptyString(password)) {
+      res.status(400).json({ success: false, message: 'Please enter valid email and password' });
       return;
     }
 
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
     if (!user) {
       res.status(401).json({ success: false, message: 'Invalid credentials' });
       return;
@@ -578,16 +607,16 @@ const login = async (req: Request, res: Response, next: NextFunction): Promise<v
     const rememberToken = await createUserSession(user._id as any, req, res, rememberMe);
     sendToken(user, 200, res, rememberMe, rememberToken);
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
 const logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-
-
-
-
+    const rememberToken = req.cookies?.tastyhub_remember_me || (typeof req.headers['x-remember-token'] === 'string' ? req.headers['x-remember-token'] : '');
+    if (rememberToken) {
+      await clearUserSession(rememberToken, res);
+    }
 
     let token: string | undefined;
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -598,6 +627,7 @@ const logout = async (req: Request, res: Response, next: NextFunction): Promise<
     if (token && token !== 'none' && token !== 'null' && token !== 'undefined' && token.split('.').length === 3 && process.env.JWT_SECRET) {
       const decoded: any = jwt.verify(token, process.env.JWT_SECRET);
       await User.findByIdAndUpdate(decoded.id, { $set: { accessedCoupons: [] } });
+      await UserSession.deleteMany({ user: decoded.id });
     }
   } catch (error) {
     console.error('Error clearing session/coupons during logout:', error);
@@ -639,7 +669,7 @@ const getMe = async (req: Request, res: Response, next: NextFunction): Promise<v
       },
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -658,7 +688,7 @@ const uploadImage = async (req: MulterRequest, res: Response, next: NextFunction
     }
 
     const uploadStream = cloudinary.v2.uploader.upload_stream(
-      { folder: 'user_profiles', resource_type: 'auto', public_id: `user_${user._id}_${Date.now()}` },
+      { folder: 'user_profiles', resource_type: 'image', allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'gif'], public_id: `user_${user._id}_${Date.now()}` },
       async (error, result) => {
         if (error) {
           res.status(500).json({ success: false, message: 'Image upload failed' });
@@ -684,7 +714,7 @@ const uploadImage = async (req: MulterRequest, res: Response, next: NextFunction
     const stream = Readable.from(req.file.buffer);
     stream.pipe(uploadStream);
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -704,7 +734,7 @@ const getUploadedImage = async (req: Request, res: Response, next: NextFunction)
 
     res.status(200).json({ success: true, image: user.image });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -743,7 +773,7 @@ const updateProfile = async (req: Request, res: Response, next: NextFunction): P
       },
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -758,8 +788,13 @@ const updatePassword = async (req: Request, res: Response, next: NextFunction): 
 
     const { currentPassword, newPassword } = req.body;
 
-    if (!currentPassword || !newPassword) {
+    if (!isNonEmptyString(currentPassword) || !isNonEmptyString(newPassword)) {
       res.status(400).json({ success: false, message: 'Please enter current and new passwords' });
+      return;
+    }
+
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ success: false, message: 'New password must be between 6 and 128 characters' });
       return;
     }
 
@@ -779,10 +814,11 @@ const updatePassword = async (req: Request, res: Response, next: NextFunction): 
 
     userWithPassword.password = newPassword;
     await userWithPassword.save();
+    await UserSession.deleteMany({ user: user._id });
 
     res.status(200).json({ success: true, message: 'Password updated successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -830,6 +866,7 @@ const DeleteAccount = async (req: Request, res: Response, next: NextFunction): P
     const deletedUserPlaceholderId = await getDeletedUserPlaceholderId();
     const cartDeletion = await Cart.deleteMany({ user: user._id });
     const orderAnonymization = await Order.updateMany({ user: user._id }, { $set: { user: deletedUserPlaceholderId } });
+    await UserSession.deleteMany({ user: user._id });
     const userDeletion = await User.findByIdAndDelete(user._id);
 
     if (!userDeletion) {
@@ -852,7 +889,7 @@ const DeleteAccount = async (req: Request, res: Response, next: NextFunction): P
       deletedItems: { carts: cartDeletion.deletedCount, orders: orderAnonymization.modifiedCount },
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -860,12 +897,13 @@ const sendPasswordResetOTP = async (req: Request, res: Response, next: NextFunct
   try {
     const { email } = req.body;
 
-    if (!email) {
-      res.status(400).json({ success: false, message: 'Please enter email address' });
+    if (!isValidEmail(email)) {
+      res.status(400).json({ success: false, message: 'Please enter a valid email address' });
       return;
     }
 
-    const user = await User.findOne({ email }).select('+password');
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: cleanEmail }).select('+password');
 
     if (!user) {
       res.status(404).json({ success: false, message: 'No account found with this email address' });
@@ -880,23 +918,24 @@ const sendPasswordResetOTP = async (req: Request, res: Response, next: NextFunct
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    await OTP.deleteMany({ email, type: 'reset' });
+    await OTP.deleteMany({ email: cleanEmail, type: 'reset' });
     await OTP.create({
-      email,
+      email: cleanEmail,
       otp,
       type: 'reset',
-      expiresAt
+      expiresAt,
+      attempts: 0
     });
 
     try {
-      await sendPasswordResetOTPEmail(email, otp, user.name || 'User');
+      await sendPasswordResetOTPEmail(cleanEmail, otp, user.name || 'User');
       res.status(200).json({ success: true, message: 'Password reset OTP sent to your email.' });
     } catch (emailError: any) {
-      await OTP.deleteMany({ email, type: 'reset' });
+      await OTP.deleteMany({ email: cleanEmail, type: 'reset' });
       res.status(500).json({ success: false, message: 'Failed to send password reset email. Please try again.' });
     }
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -904,12 +943,13 @@ const verifyPasswordResetOTP = async (req: Request, res: Response, next: NextFun
   try {
     const { email, otp } = req.body;
 
-    if (!email || !otp) {
-      res.status(400).json({ success: false, message: 'Please provide email and OTP' });
+    if (!isValidEmail(email) || !isNonEmptyString(otp)) {
+      res.status(400).json({ success: false, message: 'Please provide valid email and OTP' });
       return;
     }
 
-    const storedData = await OTP.findOne({ email, type: 'reset' });
+    const cleanEmail = email.trim().toLowerCase();
+    const storedData = await OTP.findOne({ email: cleanEmail, type: 'reset' });
 
     if (!storedData) {
       res.status(400).json({ success: false, message: 'OTP expired or invalid. Please request a new one.' });
@@ -922,7 +962,14 @@ const verifyPasswordResetOTP = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    if (storedData.otp !== otp) {
+    if (!safeStringEqual(storedData.otp, otp.trim())) {
+      storedData.attempts = (storedData.attempts || 0) + 1;
+      if (storedData.attempts >= MAX_OTP_ATTEMPTS) {
+        await OTP.deleteOne({ _id: storedData._id });
+        res.status(400).json({ success: false, message: 'Too many invalid OTP attempts. Please request a new OTP.' });
+        return;
+      }
+      await storedData.save();
       res.status(400).json({ success: false, message: 'Invalid OTP. Please check and try again.' });
       return;
     }
@@ -932,7 +979,7 @@ const verifyPasswordResetOTP = async (req: Request, res: Response, next: NextFun
 
     res.status(200).json({ success: true, message: 'OTP verified successfully. You can now reset your password.' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'OTP verification failed') });
   }
 };
 
@@ -940,19 +987,31 @@ const resetPassword = async (req: Request, res: Response, next: NextFunction): P
   try {
     const { email, newPassword } = req.body;
 
-    if (!email || !newPassword) {
-      res.status(400).json({ success: false, message: 'Please provide email and new password' });
+    if (!isValidEmail(email) || !isNonEmptyString(newPassword)) {
+      res.status(400).json({ success: false, message: 'Please provide valid email and new password' });
       return;
     }
 
-    const storedData = await OTP.findOne({ email, type: 'reset' });
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const storedData = await OTP.findOne({ email: cleanEmail, type: 'reset' });
 
     if (!storedData || !storedData.verified) {
       res.status(400).json({ success: false, message: 'Please verify your OTP before resetting your password.' });
       return;
     }
 
-    const user = await User.findOne({ email });
+    if (storedData.expiresAt.getTime() < Date.now()) {
+      await OTP.deleteOne({ _id: storedData._id });
+      res.status(400).json({ success: false, message: 'OTP has expired. Please request a new one.' });
+      return;
+    }
+
+    const user = await User.findOne({ email: cleanEmail });
 
     if (!user) {
       res.status(404).json({ success: false, message: 'User not found' });
@@ -962,11 +1021,12 @@ const resetPassword = async (req: Request, res: Response, next: NextFunction): P
     user.password = newPassword;
     await user.save();
 
-    await OTP.deleteMany({ email, type: 'reset' });
+    await UserSession.deleteMany({ user: user._id });
+    await OTP.deleteMany({ email: cleanEmail, type: 'reset' });
 
     res.status(200).json({ success: true, message: 'Password reset successfully. Please login with your new password.' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Password reset failed') });
   }
 };
 
@@ -974,44 +1034,47 @@ const resendPasswordResetOTP = async (req: Request, res: Response, next: NextFun
   try {
     const { email } = req.body;
 
-    if (!email) {
-      res.status(400).json({ success: false, message: 'Please provide email' });
+    if (!isValidEmail(email)) {
+      res.status(400).json({ success: false, message: 'Please provide a valid email' });
       return;
     }
 
-    const user = await User.findOne({ email });
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: cleanEmail });
 
     if (!user) {
       res.status(404).json({ success: false, message: 'No account found with this email address' });
       return;
     }
 
-    const storedData = await OTP.findOne({ email, type: 'reset' });
+    const storedData = await OTP.findOne({ email: cleanEmail, type: 'reset' });
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     if (!storedData) {
       await OTP.create({
-        email,
+        email: cleanEmail,
         otp,
         type: 'reset',
-        expiresAt
+        expiresAt,
+        attempts: 0
       });
     } else {
       storedData.otp = otp;
       storedData.expiresAt = expiresAt;
       storedData.verified = false;
+      storedData.attempts = 0;
       await storedData.save();
     }
 
     try {
-      await sendPasswordResetOTPEmail(email, otp, user.name || 'User');
+      await sendPasswordResetOTPEmail(cleanEmail, otp, user.name || 'User');
       res.status(200).json({ success: true, message: 'OTP resent successfully. Please check your email.' });
     } catch (emailError: any) {
       res.status(500).json({ success: false, message: 'Failed to resend OTP. Please try again.' });
     }
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -1049,7 +1112,7 @@ const getAllCustomers = async (req: Request, res: Response, next: NextFunction):
     const users = await User.find({}).select('-password').sort({ createdAt: -1 });
     res.status(200).json({ success: true, users, count: users.length });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -1064,8 +1127,8 @@ const deleteCustomerById = async (req: Request, res: Response, next: NextFunctio
 
     const { userId } = req.params;
 
-    if (!userId) {
-      res.status(400).json({ success: false, message: 'User ID is required' });
+    if (!userId || !Types.ObjectId.isValid(userId)) {
+      res.status(400).json({ success: false, message: 'Valid User ID is required' });
       return;
     }
 
@@ -1094,7 +1157,7 @@ const deleteCustomerById = async (req: Request, res: Response, next: NextFunctio
 
     res.status(200).json({ success: true, message: 'Customer deleted successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -1106,7 +1169,7 @@ const getSettings = async (req: Request, res: Response): Promise<void> => {
     }
     res.status(200).json({ success: true, settings });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -1132,7 +1195,7 @@ const updateSettings = async (req: Request, res: Response): Promise<void> => {
     await settings.save();
     res.status(200).json({ success: true, message: 'Settings updated successfully', settings });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -1147,8 +1210,8 @@ const toggleUserActiveStatus = async (req: Request, res: Response, next: NextFun
 
     const { userId } = req.params;
 
-    if (!userId) {
-      res.status(400).json({ success: false, message: 'User ID is required' });
+    if (!userId || !Types.ObjectId.isValid(userId)) {
+      res.status(400).json({ success: false, message: 'Valid User ID is required' });
       return;
     }
 
@@ -1168,7 +1231,7 @@ const toggleUserActiveStatus = async (req: Request, res: Response, next: NextFun
       user
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
@@ -1194,14 +1257,14 @@ const guestLogin = async (req: Request, res: Response, next: NextFunction): Prom
     const rememberToken = await createUserSession(user._id as any, req, res);
     sendToken(user, 200, res, true, rememberToken);
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
 const getLastLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const rememberToken = req.cookies.tastyhub_remember_me || req.headers['x-remember-token'] || req.query.rememberToken;
-    if (!rememberToken || rememberToken === 'none') {
+    if (typeof rememberToken !== 'string' || !rememberToken || rememberToken === 'none') {
       res.status(200).json({ success: false, message: 'No cached session token found' });
       return;
     }
@@ -1246,14 +1309,14 @@ const getLastLogin = async (req: Request, res: Response, next: NextFunction): Pr
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 
 const continueLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const rememberToken = req.cookies.tastyhub_remember_me || req.headers['x-remember-token'] || req.body.rememberToken;
-    if (!rememberToken || rememberToken === 'none') {
+    if (typeof rememberToken !== 'string' || !rememberToken || rememberToken === 'none') {
       res.status(401).json({ success: false, message: 'No cached session token found' });
       return;
     }
@@ -1292,7 +1355,7 @@ const continueLogin = async (req: Request, res: Response, next: NextFunction): P
 
     sendToken(user, 200, res, session.rememberMe !== false, newRememberToken);
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Request failed') });
   }
 };
 

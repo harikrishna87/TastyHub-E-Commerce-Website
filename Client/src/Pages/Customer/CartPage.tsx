@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
+import { CartPageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { Button } from 'primereact/button';
 import { Toast } from 'primereact/toast';
 
@@ -62,8 +63,11 @@ const CartPage: React.FC = () => {
       });
 
       if (res.status === 401) {
-        if (auth?.logout) auth.logout();
-        navigate('/');
+        if (auth?.logout) {
+          await auth.logout('/user/home');
+        } else {
+          navigate('/user/home', { replace: true });
+        }
         return;
       }
 
@@ -80,7 +84,7 @@ const CartPage: React.FC = () => {
 
   useEffect(() => {
     if (!auth?.isAuthenticated) {
-      navigate('/');
+      navigate('/user/home', { replace: true });
       return;
     }
     fetchCartItems();
@@ -158,12 +162,7 @@ const CartPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem', backgroundColor: 'transparent' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading your Cart...</span>
-      </div>
-    );
+    return <CartPageSkeleton />;
   }
 
   const subtotal = calculateSubtotal();

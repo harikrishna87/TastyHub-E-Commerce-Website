@@ -1,5 +1,6 @@
 import * as brevo from '@getbrevo/brevo';
 import { IOrder, IOrderItem, IShippingAddress } from '../Types';
+import { escapeHtml } from './security';
 
 class EmailService {
   private apiInstance: brevo.TransactionalEmailsApi;
@@ -28,8 +29,8 @@ class EmailService {
       const itemTotal = item.discount_price * item.quantity;
       html += `
         <tr style="border-bottom: 1px solid #e8e8e8;">
-          <td style="padding: 12px 8px; font-size: 14px; color: #000000; font-weight: 500;">${item.name}</td>
-          <td style="padding: 12px 8px; text-align: center; font-size: 14px; color: #333333;">${item.quantity}</td>
+          <td style="padding: 12px 8px; font-size: 14px; color: #000000; font-weight: 500;">${escapeHtml(item.name)}</td>
+          <td style="padding: 12px 8px; text-align: center; font-size: 14px; color: #333333;">${escapeHtml(item.quantity)}</td>
           <td style="padding: 12px 8px; text-align: right; font-size: 14px; color: #000000;">₹${item.discount_price.toFixed(2)}</td>
           <td style="padding: 12px 8px; text-align: right; font-size: 14px; color: #000000; font-weight: 600;">₹${itemTotal.toFixed(2)}</td>
         </tr>
@@ -47,11 +48,11 @@ class EmailService {
       <div style="border-top: 1px solid #e8e8e8; margin: 25px 0; padding-top: 25px;"></div>
       <h3 style="margin: 0 0 15px 0; font-size: 14px; color: #000000; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Delivery Address</h3>
       <div style="font-size: 14px; line-height: 1.8; color: #333333;">
-        <strong style="display: block; margin-bottom: 8px; font-size: 15px; color: #000000;">${shippingAddress.fullName}</strong>
-        ${shippingAddress.addressLine1}<br>
-        ${shippingAddress.addressLine2 ? `${shippingAddress.addressLine2}<br>` : ''}
-        ${shippingAddress.city}, ${shippingAddress.state} ${shippingAddress.postalCode}<br>
-        ${shippingAddress.country}
+        <strong style="display: block; margin-bottom: 8px; font-size: 15px; color: #000000;">${escapeHtml(shippingAddress.fullName)}</strong>
+        ${escapeHtml(shippingAddress.addressLine1)}<br>
+        ${shippingAddress.addressLine2 ? `${escapeHtml(shippingAddress.addressLine2)}<br>` : ''}
+        ${escapeHtml(shippingAddress.city)}, ${escapeHtml(shippingAddress.state)} ${escapeHtml(shippingAddress.postalCode)}<br>
+        ${escapeHtml(shippingAddress.country)}
       </div>
     `;
   }
@@ -154,7 +155,7 @@ class EmailService {
             <h1 class="page-title">Order Created Successfully</h1>
             <p class="page-subtitle">Thank you for your order</p>
             
-            <p class="greeting">Hello ${order.user.name},</p>
+            <p class="greeting">Hello ${escapeHtml(order.user.name)},</p>
             <p class="message">We've received your order and are getting it ready. You'll receive another email when your order has been shipped.</p>
             
             <div class="order-summary">
@@ -331,8 +332,8 @@ class EmailService {
               <p class="status-message">${statusInfo.message}</p>
             </div>
 
-            <p class="greeting">Hello ${order.user.name},</p>
-            <p class="message">Your order status has been updated to <strong>${newStatus}</strong>.</p>
+            <p class="greeting">Hello ${escapeHtml(order.user.name)},</p>
+            <p class="message">Your order status has been updated to <strong>${escapeHtml(newStatus)}</strong>.</p>
 
             <div class="order-summary">
               <table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px; margin-bottom: 20px;">
@@ -408,7 +409,7 @@ class EmailService {
       <body>
         <div class="container">
           <div class="header">TastyHub Delivery Partner</div>
-          <p>Hello ${deUser.name},</p>
+          <p>Hello ${escapeHtml(deUser.name)},</p>
           <p>Thank you for registering as a Delivery Executive with TastyHub!</p>
           <p>Your application is currently <span class="status">Waiting for Admin Approval</span>. Once our administrative team reviews and approves your account, you will be notified via email and can start accepting delivery orders.</p>
           <p>We appreciate your patience.</p>
@@ -452,8 +453,8 @@ class EmailService {
       <body>
         <div class="container">
           <div class="header">TastyHub Delivery Partner Update</div>
-          <p>Hello ${deUser.name},</p>
-          <p>Your Delivery Executive application status has been updated to: <span class="status">${status}</span>.</p>
+          <p>Hello ${escapeHtml(deUser.name)},</p>
+          <p>Your Delivery Executive application status has been updated to: <span class="status">${escapeHtml(status)}</span>.</p>
           ${isApproved 
             ? `<p>Congratulations! You are now approved to deliver with TastyHub. You can log in and start receiving orders immediately.</p>` 
             : `<p>We regret to inform you that your application has been rejected by the admin at this time.</p>`
@@ -495,10 +496,10 @@ class EmailService {
         <div class="container">
           <h2>TastyHub Gift Card</h2>
           <p>Hello,</p>
-          <p>You have received a TastyHub Gift Card purchased by <strong>${buyer.name}</strong> (${buyer.email})!</p>
+          <p>You have received a TastyHub Gift Card purchased by <strong>${escapeHtml(buyer.name)}</strong> (${escapeHtml(buyer.email)})!</p>
           <div class="value">Value: ₹${giftCard.originalValue.toFixed(2)}</div>
           <p>Use the code below to redeem your gift card balance:</p>
-          <div class="card-code">${giftCard.code}</div>
+          <div class="card-code">${escapeHtml(giftCard.code)}</div>
           <p>Redeem it under your profile to add this value to your TastyHub Wallet!</p>
           <p>Enjoy your meals!<br>TastyHub Team</p>
         </div>
@@ -536,8 +537,8 @@ class EmailService {
       <body>
         <div class="container">
           <div class="header">TastyHub Wallet Update</div>
-          <p>Hello ${user.name},</p>
-          <p>You have successfully redeemed a Gift Card (Code: ${giftCard.code})!</p>
+          <p>Hello ${escapeHtml(user.name)},</p>
+          <p>You have successfully redeemed a Gift Card (Code: ${escapeHtml(giftCard.code)})!</p>
           <div class="amount">+ ₹${giftCard.originalValue.toFixed(2)} added to your wallet</div>
           <p>Your new wallet balance is: <strong>₹${(user.walletBalance || 0).toFixed(2)}</strong>.</p>
           <p>You can use this balance to pay for any future orders on TastyHub.</p>
@@ -577,10 +578,10 @@ class EmailService {
       <body>
         <div class="container">
           <div class="header">TastyHub Combo Deal Claimed</div>
-          <p>Hello ${user.name},</p>
+          <p>Hello ${escapeHtml(user.name)},</p>
           <p>You have successfully claimed a special Combo Deal!</p>
           <div class="deal-info">
-            Deal Name: ${comboDeal.name}<br>
+            Deal Name: ${escapeHtml(comboDeal.name)}<br>
             Price Paid: ₹${comboDeal.comboPrice.toFixed(2)}
           </div>
           <p>Thank you for ordering with us. Your items are being prepared!</p>
@@ -625,17 +626,17 @@ class EmailService {
       <body>
         <div class="container">
           <div class="header">New Customer Inquiry Received</div>
-          <div class="field"><span class="label">Full Name:</span> ${inquiry.fullname}</div>
-          <div class="field"><span class="label">Email Address:</span> ${inquiry.email}</div>
-          <div class="field"><span class="label">Phone Number:</span> ${inquiry.phone}</div>
-          <div class="field"><span class="label">Preferred Dish:</span> ${inquiry.preferredDish}</div>
-          <div class="field"><span class="label">Dietary Choice:</span> ${inquiry.dietaryRestrictions}</div>
-          <div class="field"><span class="label">Inquiry Category:</span> ${inquiry.orderType}</div>
-          <div class="field"><span class="label">Guests:</span> ${inquiry.guestCount || 1}</div>
-          <div class="field"><span class="label">Event Date:</span> ${inquiry.eventDate || 'N/A'}</div>
+          <div class="field"><span class="label">Full Name:</span> ${escapeHtml(inquiry.fullname)}</div>
+          <div class="field"><span class="label">Email Address:</span> ${escapeHtml(inquiry.email)}</div>
+          <div class="field"><span class="label">Phone Number:</span> ${escapeHtml(inquiry.phone)}</div>
+          <div class="field"><span class="label">Preferred Dish:</span> ${escapeHtml(inquiry.preferredDish)}</div>
+          <div class="field"><span class="label">Dietary Choice:</span> ${escapeHtml(inquiry.dietaryRestrictions)}</div>
+          <div class="field"><span class="label">Inquiry Category:</span> ${escapeHtml(inquiry.orderType)}</div>
+          <div class="field"><span class="label">Guests:</span> ${escapeHtml(inquiry.guestCount || 1)}</div>
+          <div class="field"><span class="label">Event Date:</span> ${escapeHtml(inquiry.eventDate || 'N/A')}</div>
           <div class="message-box">
             <div class="label" style="margin-bottom: 8px;">Customer Message:</div>
-            <p style="margin: 0; white-space: pre-wrap;">${inquiry.message}</p>
+            <p style="margin: 0; white-space: pre-wrap;">${escapeHtml(inquiry.message)}</p>
           </div>
         </div>
       </body>
@@ -674,17 +675,17 @@ class EmailService {
       <body>
         <div class="container">
           <div class="header">Inquiry Received Successfully</div>
-          <p>Hello <strong>${inquiry.fullname}</strong>,</p>
+          <p>Hello <strong>${escapeHtml(inquiry.fullname)}</strong>,</p>
           <p>Thank you for reaching out! Your inquiry has been sent to TastyHub successfully. Our administration team is reviewing your request and will follow up with you shortly.</p>
           
           <div class="details">
             <h4 style="margin: 0 0 10px 0; color: #166534;">Summary of Submitted Details:</h4>
-            <div class="field"><span class="label">Inquiry Category:</span> ${inquiry.orderType}</div>
-            <div class="field"><span class="label">Preferred Dish:</span> ${inquiry.preferredDish}</div>
-            <div class="field"><span class="label">Dietary Choice:</span> ${inquiry.dietaryRestrictions}</div>
-            <div class="field"><span class="label">Group Size:</span> ${inquiry.guestCount || 1} Guests</div>
-            <div class="field"><span class="label">Booking Date:</span> ${inquiry.eventDate || 'N/A'}</div>
-            <div class="field"><span class="label">Your Message:</span><br><span style="color: #666;">${inquiry.message}</span></div>
+            <div class="field"><span class="label">Inquiry Category:</span> ${escapeHtml(inquiry.orderType)}</div>
+            <div class="field"><span class="label">Preferred Dish:</span> ${escapeHtml(inquiry.preferredDish)}</div>
+            <div class="field"><span class="label">Dietary Choice:</span> ${escapeHtml(inquiry.dietaryRestrictions)}</div>
+            <div class="field"><span class="label">Group Size:</span> ${escapeHtml(inquiry.guestCount || 1)} Guests</div>
+            <div class="field"><span class="label">Booking Date:</span> ${escapeHtml(inquiry.eventDate || 'N/A')}</div>
+            <div class="field"><span class="label">Your Message:</span><br><span style="color: #666;">${escapeHtml(inquiry.message)}</span></div>
           </div>
         </div>
       </body>
@@ -721,11 +722,11 @@ class EmailService {
       <body>
         <div class="container">
           <div class="header">Response to your Inquiry</div>
-          <p>Hello <strong>${inquiry.fullname}</strong>,</p>
-          <p>Our administrator has reviewed your inquiry regarding <strong>${inquiry.orderType}</strong>. Here is their response:</p>
+          <p>Hello <strong>${escapeHtml(inquiry.fullname)}</strong>,</p>
+          <p>Our administrator has reviewed your inquiry regarding <strong>${escapeHtml(inquiry.orderType)}</strong>. Here is their response:</p>
           
           <div class="reply-box">
-            ${replyMessage}
+            ${escapeHtml(replyMessage)}
           </div>
           
           <p>If you have any further questions, feel free to reply directly to this email or submit a new contact request.</p>

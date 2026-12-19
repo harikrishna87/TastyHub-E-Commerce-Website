@@ -147,6 +147,7 @@ export interface IGiftCard extends Document {
   isActive: boolean;
   expiryDate?: Date;
   redeemedToWallet?: boolean;
+  paymentId?: string;
 }
 
 export interface ITransaction extends Document {

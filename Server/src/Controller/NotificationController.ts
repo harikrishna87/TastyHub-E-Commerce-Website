@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
+import { Types } from 'mongoose';
 import Notification from '../Models/Notification';
+import { isNonEmptyString } from '../Utils/security';
 import admin from '../Utils/firebaseAdmin';
 import User from '../Models/Users';
 import Product from '../Models/Products';
@@ -13,6 +15,11 @@ const createNotification = async (req: Request, res: Response) => {
     const { userId, title, body, type } = req.body;
     const currentUserId = req.user?.id || req.user?._id?.toString();
     const currentUserRole = req.user?.role;
+
+    if (!isNonEmptyString(userId) || !isNonEmptyString(title) || !isNonEmptyString(body)) {
+      res.status(400).json({ success: false, message: 'Missing required notification fields' });
+      return;
+    }
 
     if (userId !== currentUserId && currentUserRole !== 'admin') {
       res.status(403).json({ success: false, message: 'You are not authorized to create notifications for this user' });
@@ -40,6 +47,7 @@ const getUserNotifications = async (req: Request, res: Response) => {
 const markNotificationRead = async (req: Request, res: Response) => {
   try {
     const notificationId = req.params.id;
+    if (!Types.ObjectId.isValid(notificationId)) return res.status(400).json({ success: false, message: 'Invalid notification ID' });
     const userId = req.user?.id || req.user?._id?.toString();
     if (!userId) return res.status(401).json({ success: false, message: 'User not authenticated' });
     const notification = await Notification.findOneAndUpdate({ _id: notificationId, user: userId }, { read: true }, { new: true });
@@ -53,6 +61,7 @@ const markNotificationRead = async (req: Request, res: Response) => {
 const deleteNotification = async (req: Request, res: Response) => {
   try {
     const notificationId = req.params.id;
+    if (!Types.ObjectId.isValid(notificationId)) return res.status(400).json({ success: false, message: 'Invalid notification ID' });
     const userId = req.user?.id;
 
     if (!userId) return res.status(401).json({ success: false, message: 'User not authenticated' });
@@ -158,7 +167,6 @@ const extractJson = (text: string): any => {
   try {
     return JSON.parse(trimmed);
   } catch (e) {
-    // Ignore and try extraction
   }
 
   const jsonBlockRegex = /```json\s*([\s\S]*?)\s*```/i;
@@ -167,7 +175,6 @@ const extractJson = (text: string): any => {
     try {
       return JSON.parse(match[1].trim());
     } catch (e) {
-      // Ignore
     }
   }
 
@@ -178,7 +185,6 @@ const extractJson = (text: string): any => {
     try {
       return JSON.parse(candidate);
     } catch (e) {
-      // Ignore
     }
   }
 

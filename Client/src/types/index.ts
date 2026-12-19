@@ -14,7 +14,7 @@ export interface AuthContextType {
   user: IUser | null;
   token: string | null;
   login: (userData: IUser, jwtToken: string, rememberToken?: string, rememberMeFlag?: boolean) => void;
-  logout: () => void;
+  logout: (redirectTo?: string) => void | Promise<void>;
   isLoading: boolean;
   error: string | null;
 }

@@ -4,6 +4,7 @@ import { Card } from 'primereact/card';
 import { Tag } from 'primereact/tag';
 import { InputText } from 'primereact/inputtext';
 import { Dropdown } from 'primereact/dropdown';
+import { FeaturedRestaurantsSkeleton } from './Skeletons/PageSkeletons';
 
 interface Restaurant {
   _id: string;
@@ -84,12 +85,7 @@ const FeaturedRestaurants: React.FC<FeaturedRestaurantsProps> = ({
   ];
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '3rem', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '2.5rem', color: '#52c41a' }} />
-        <span style={{ color: '#52c41a', fontWeight: 600 }}>Discovering top kitchens...</span>
-      </div>
-    );
+    return <FeaturedRestaurantsSkeleton />;
   }
 
   return (

@@ -6,6 +6,7 @@ import { Dialog } from 'primereact/dialog';
 import { Button } from 'primereact/button';
 import { Dropdown } from 'primereact/dropdown';
 import { AuthContext } from '../../context/AuthContext';
+import { UserOrdersSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import axios from 'axios';
 import { IOrder, OrderDeliveryStatus } from '../../types';
 import jsPDF from 'jspdf';
@@ -190,19 +191,7 @@ const OrderStatusTracker: React.FC<OrderStatusTrackerProps> = ({ currentStatus }
 };
 
 const LoadingSpinner: React.FC = () => {
-  return (
-    <div style={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '60vh',
-      flexDirection: 'column',
-      gap: '1rem'
-    }}>
-      <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-      <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading your orders...</span>
-    </div>
-  );
+  return <UserOrdersSkeleton />;
 };
 
 const CancelCountdown: React.FC<{ createdAt: string; onExpire: () => void }> = ({ createdAt, onExpire }) => {

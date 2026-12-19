@@ -1,9 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
+import { Types } from 'mongoose';
 import AdminNotification from '../Models/AdminNotification';
+import { getPublicErrorMessage } from '../Utils/security';
 
 const getAllNotifications = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { limit = 50, skip = 0, isRead } = req.query;
+        const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
+        const safeSkip = Math.max(0, Number(skip) || 0);
 
         const filter: any = {};
         if (isRead !== undefined) {
@@ -12,8 +16,8 @@ const getAllNotifications = async (req: Request, res: Response, next: NextFuncti
 
         const notifications = await AdminNotification.find(filter)
             .sort({ createdAt: -1 })
-            .limit(Number(limit))
-            .skip(Number(skip))
+            .limit(safeLimit)
+            .skip(safeSkip)
             .populate('userId', 'name email')
             .populate('orderId', 'totalAmount deliveryStatus');
 
@@ -28,13 +32,17 @@ const getAllNotifications = async (req: Request, res: Response, next: NextFuncti
         });
     } catch (error: any) {
         console.error('Error fetching admin notifications:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Admin notification operation failed') });
     }
 };
 
 const markAsRead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { id } = req.params;
+        if (!Types.ObjectId.isValid(id)) {
+            res.status(400).json({ success: false, message: 'Invalid notification ID format' });
+            return;
+        }
 
         const notification = await AdminNotification.findByIdAndUpdate(
             id,
@@ -54,7 +62,7 @@ const markAsRead = async (req: Request, res: Response, next: NextFunction): Prom
         });
     } catch (error: any) {
         console.error('Error marking notification as read:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Admin notification operation failed') });
     }
 };
 
@@ -68,13 +76,17 @@ const markAllAsRead = async (req: Request, res: Response, next: NextFunction): P
         });
     } catch (error: any) {
         console.error('Error marking all notifications as read:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Admin notification operation failed') });
     }
 };
 
 const deleteNotification = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { id } = req.params;
+        if (!Types.ObjectId.isValid(id)) {
+            res.status(400).json({ success: false, message: 'Invalid notification ID format' });
+            return;
+        }
 
         const notification = await AdminNotification.findByIdAndDelete(id);
 
@@ -89,7 +101,7 @@ const deleteNotification = async (req: Request, res: Response, next: NextFunctio
         });
     } catch (error: any) {
         console.error('Error deleting notification:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Admin notification operation failed') });
     }
 };
 
@@ -103,7 +115,7 @@ const deleteAllNotifications = async (req: Request, res: Response, next: NextFun
         });
     } catch (error: any) {
         console.error('Error deleting all notifications:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Admin notification operation failed') });
     }
 };
 

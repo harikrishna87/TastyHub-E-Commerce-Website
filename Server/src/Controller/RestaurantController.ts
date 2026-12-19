@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
+import { Types } from "mongoose";
 import Restaurant from "../Models/Restaurant";
+import { getPublicErrorMessage } from "../Utils/security";
 
 const defaultRestaurants = [
   {
@@ -132,7 +134,7 @@ export const getAllRestaurants = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to fetch restaurants"
+      message: getPublicErrorMessage(error, "Failed to fetch restaurants")
     });
   }
 };
@@ -182,7 +184,7 @@ export const createRestaurant = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to create restaurant"
+      message: getPublicErrorMessage(error, "Failed to create restaurant")
     });
   }
 };
@@ -190,6 +192,9 @@ export const createRestaurant = async (req: Request, res: Response) => {
 export const updateRestaurant = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid restaurant ID format" });
+    }
     let restaurant = await Restaurant.findById(id);
 
     if (!restaurant) {
@@ -199,11 +204,16 @@ export const updateRestaurant = async (req: Request, res: Response) => {
       });
     }
 
-    const { cuisines } = req.body;
-    const updateData = { ...req.body };
+    const allowedFields = ["name", "category", "image", "cuisines", "rating", "reviewsCount", "deliveryTime", "costForTwo", "offer", "popularDish", "isVeg"] as const;
+    const updateData: Record<string, any> = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
 
-    if (cuisines && typeof cuisines === 'string') {
-      updateData.cuisines = cuisines.split(',').map((c: string) => c.trim());
+    if (updateData.cuisines && typeof updateData.cuisines === 'string') {
+      updateData.cuisines = updateData.cuisines.split(',').map((c: string) => c.trim());
     }
 
     restaurant = await Restaurant.findByIdAndUpdate(id, updateData, {
@@ -219,7 +229,7 @@ export const updateRestaurant = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to update restaurant"
+      message: getPublicErrorMessage(error, "Failed to update restaurant")
     });
   }
 };
@@ -227,6 +237,9 @@ export const updateRestaurant = async (req: Request, res: Response) => {
 export const deleteRestaurant = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid restaurant ID format" });
+    }
     const restaurant = await Restaurant.findById(id);
 
     if (!restaurant) {
@@ -245,7 +258,7 @@ export const deleteRestaurant = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to delete restaurant"
+      message: getPublicErrorMessage(error, "Failed to delete restaurant")
     });
   }
 };

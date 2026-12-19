@@ -1,10 +1,9 @@
 import express, { Request, Response } from "express";
 import Razorpay from "razorpay";
-import dotenv from "dotenv";
 import { protect } from "../Middleware/AuthMiddleWare";
+import { getPublicErrorMessage } from "../Utils/security";
 
 const payment_router = express.Router();
-dotenv.config();
 
 const instance = new Razorpay({
   key_id: process.env.RAZORPAY_API_KEY!,
@@ -15,10 +14,9 @@ const Process_Payment = async (req: Request, res: Response): Promise<void> => {
   try {
     const { amount } = req.body;
 
-
     const amountValue = Number(amount);
-    if (!amountValue || isNaN(amountValue)) {
-      res.status(400).json({ success: false, message: "Invalid or missing amount" });
+    if (!Number.isFinite(amountValue) || amountValue < 1 || amountValue > 100000) {
+      res.status(400).json({ success: false, message: "Amount must be a valid number between ₹1 and ₹1,00,000" });
       return;
     }
 
@@ -33,7 +31,7 @@ const Process_Payment = async (req: Request, res: Response): Promise<void> => {
     console.error("Razorpay order creation error:", error);
     res.status(400).json({
       success: false,
-      message: error.message || "Razorpay order creation failed",
+      message: getPublicErrorMessage(error, "Razorpay order creation failed"),
     });
   }
 };

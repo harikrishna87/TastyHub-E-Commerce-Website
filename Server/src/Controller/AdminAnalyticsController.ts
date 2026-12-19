@@ -16,6 +16,7 @@ import WithdrawalRequest from '../Models/WithdrawalRequest';
 import FAQ from '../Models/FAQ';
 import Favorites from '../Models/Favorites';
 import Cart from '../Models/Cart_Items';
+import { getPublicErrorMessage } from '../Utils/security';
 
 const normalizePaymentMethod = (method?: string): string => {
   const m = (method || 'cod').toLowerCase().trim();
@@ -604,8 +605,7 @@ export const getAdminAnalytics = async (req: Request, res: Response): Promise<vo
     console.error('Error generating admin analytics:', err);
     res.status(500).json({
       success: false,
-      message: 'Failed to generate admin analytics',
-      error: err.message,
+      message: getPublicErrorMessage(err, 'Failed to generate admin analytics'),
     });
   }
 };

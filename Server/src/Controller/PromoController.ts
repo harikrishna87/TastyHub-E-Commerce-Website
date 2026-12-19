@@ -9,6 +9,13 @@ import Transaction from '../Models/Transaction';
 import EmailService from '../Utils/EmailService';
 import { Types } from 'mongoose';
 import crypto from 'crypto';
+import Razorpay from 'razorpay';
+import { getPublicErrorMessage, isNonEmptyString, isValidEmail } from '../Utils/security';
+
+const razorpayInstance = new Razorpay({
+  key_id: process.env.RAZORPAY_API_KEY!,
+  key_secret: process.env.RAZORPAY_SECRET_KEY!,
+});
 
 export const adminCreateCoupon = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -19,8 +26,12 @@ export const adminCreateCoupon = async (req: Request, res: Response): Promise<vo
 
     const { code, discountType, discountValue, minOrderAmount, isAnnouncement, expiryDate } = req.body;
 
-    if (!code || !discountType || !discountValue || !expiryDate) {
-      res.status(400).json({ success: false, message: 'Please provide all required fields' });
+    if (!isNonEmptyString(code) || !['percentage', 'fixed'].includes(discountType) || typeof discountValue !== 'number' || !Number.isFinite(discountValue) || discountValue <= 0 || !expiryDate) {
+      res.status(400).json({ success: false, message: 'Please provide all required valid fields' });
+      return;
+    }
+    if (discountType === 'percentage' && discountValue > 100) {
+      res.status(400).json({ success: false, message: 'Percentage discount cannot exceed 100%' });
       return;
     }
 
@@ -42,7 +53,7 @@ export const adminCreateCoupon = async (req: Request, res: Response): Promise<vo
 
     res.status(201).json({ success: true, message: 'Coupon created successfully!', coupon });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -72,7 +83,7 @@ export const getAnnouncements = async (req: Request, res: Response): Promise<voi
       announcements: activeCoupons
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -106,7 +117,7 @@ export const accessAnnouncement = async (req: Request, res: Response): Promise<v
       message: 'Announcement marked as closed/accessed'
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -138,7 +149,7 @@ export const adminCreateDiscount = async (req: Request, res: Response): Promise<
       discount
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -179,7 +190,7 @@ export const adminCreateComboDeal = async (req: Request, res: Response): Promise
 
     res.status(201).json({ success: true, message: 'Combo deal created successfully!', comboDeal });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -195,7 +206,7 @@ export const getComboDeals = async (req: Request, res: Response): Promise<void> 
       combos
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -242,14 +253,14 @@ export const accessComboDeal = async (req: Request, res: Response): Promise<void
       comboDeal
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
 export const purchaseGiftCard = async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user?._id;
-    const { amount, recipientEmail } = req.body;
+    const { amount, recipientEmail, paymentId } = req.body;
 
     if (!userId) {
       res.status(401).json({ success: false, message: 'User not authenticated' });
@@ -257,9 +268,49 @@ export const purchaseGiftCard = async (req: Request, res: Response): Promise<voi
     }
 
     const value = Number(amount);
-    if (!value || value <= 0) {
-      res.status(400).json({ success: false, message: 'Please provide a valid gift card purchase amount' });
+    if (!Number.isFinite(value) || value < 1 || value > 100000) {
+      res.status(400).json({ success: false, message: 'Please provide a valid gift card purchase amount between ₹1 and ₹1,00,000' });
       return;
+    }
+
+    if (recipientEmail !== undefined && recipientEmail !== '' && !isValidEmail(recipientEmail)) {
+      res.status(400).json({ success: false, message: 'Please provide a valid recipient email address' });
+      return;
+    }
+
+    let cleanPaymentId: string | undefined;
+    if (req.user?.role !== 'admin') {
+      if (!isNonEmptyString(paymentId)) {
+        res.status(400).json({ success: false, message: 'Payment verification ID is required to purchase a gift card' });
+        return;
+      }
+
+      cleanPaymentId = paymentId.trim();
+      const existingGiftCard = await GiftCard.findOne({ paymentId: cleanPaymentId });
+      if (existingGiftCard) {
+        res.status(400).json({ success: false, message: 'This payment ID has already been used for another gift card' });
+        return;
+      }
+
+      try {
+        const paymentDetails = await razorpayInstance.payments.fetch(cleanPaymentId);
+        if (paymentDetails.status !== 'captured' && paymentDetails.status !== 'authorized') {
+          res.status(400).json({ success: false, message: `Payment verification failed. Status: ${paymentDetails.status}` });
+          return;
+        }
+        if (paymentDetails.currency && paymentDetails.currency !== 'INR') {
+          res.status(400).json({ success: false, message: 'Payment currency mismatch. Only INR is accepted.' });
+          return;
+        }
+        const expectedPaise = Math.round(value * 100);
+        if (Math.abs(Number(paymentDetails.amount) - expectedPaise) > 100) {
+          res.status(400).json({ success: false, message: 'Payment amount does not match gift card value' });
+          return;
+        }
+      } catch {
+        res.status(400).json({ success: false, message: 'Payment verification failed: Invalid payment ID' });
+        return;
+      }
     }
 
     const part1 = crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -274,9 +325,10 @@ export const purchaseGiftCard = async (req: Request, res: Response): Promise<voi
       originalValue: value,
       balance: value,
       owner: userId,
-      recipientEmail: recipientEmail ? recipientEmail.toLowerCase() : undefined,
+      recipientEmail: recipientEmail ? recipientEmail.trim().toLowerCase() : undefined,
       expiryDate,
-      isActive: true
+      isActive: true,
+      paymentId: cleanPaymentId
     });
 
     const user = await User.findById(userId);
@@ -291,7 +343,7 @@ export const purchaseGiftCard = async (req: Request, res: Response): Promise<voi
       giftCard
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -305,8 +357,8 @@ export const redeemGiftCard = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    if (!code) {
-      res.status(400).json({ success: false, message: 'Please enter a Gift Card code' });
+    if (!isNonEmptyString(code)) {
+      res.status(400).json({ success: false, message: 'Please enter a valid Gift Card code' });
       return;
     }
 
@@ -340,7 +392,7 @@ export const redeemGiftCard = async (req: Request, res: Response): Promise<void>
 
     giftCard.balance = 0;
     giftCard.isActive = false;
-    giftCard.owner = new Types.ObjectId(userId as string);
+    giftCard.owner = new Types.ObjectId(userId.toString());
     giftCard.redeemedToWallet = true;
     await giftCard.save();
 
@@ -359,7 +411,7 @@ export const redeemGiftCard = async (req: Request, res: Response): Promise<void>
       walletBalance: user.walletBalance
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -379,7 +431,7 @@ export const getMyGiftCards = async (req: Request, res: Response): Promise<void>
       giftCards: cards
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -397,7 +449,7 @@ export const getAllGiftCards = async (req: Request, res: Response): Promise<void
       giftCards: cards
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -410,8 +462,8 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
 
     const { code } = req.body;
 
-    if (!code) {
-      res.status(400).json({ success: false, message: 'Please enter a Gift Card code' });
+    if (!isNonEmptyString(code)) {
+      res.status(400).json({ success: false, message: 'Please enter a valid Gift Card code' });
       return;
     }
 
@@ -478,15 +530,15 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
       walletBalance: recipientUser.walletBalance
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
 export const getGiftCardByCode = async (req: Request, res: Response): Promise<void> => {
   try {
     const { code } = req.params;
-    if (!code) {
-      res.status(400).json({ success: false, message: 'Please enter a Gift Card code' });
+    if (!isNonEmptyString(code)) {
+      res.status(400).json({ success: false, message: 'Please enter a valid Gift Card code' });
       return;
     }
 
@@ -496,30 +548,38 @@ export const getGiftCardByCode = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    const publicGiftCard = {
+      code: giftCard.code,
+      originalValue: giftCard.originalValue,
+      balance: giftCard.balance,
+      isActive: giftCard.isActive,
+      expiryDate: giftCard.expiryDate,
+    };
+
     if (!giftCard.isActive || giftCard.balance <= 0) {
-      res.status(200).json({ success: false, message: 'Gift Card is inactive or has zero balance', giftCard });
+      res.status(200).json({ success: false, message: 'Gift Card is inactive or has zero balance', giftCard: publicGiftCard });
       return;
     }
 
     if (giftCard.expiryDate && new Date() > giftCard.expiryDate) {
-      res.status(200).json({ success: false, message: 'Gift Card has expired', giftCard });
+      res.status(200).json({ success: false, message: 'Gift Card has expired', giftCard: publicGiftCard });
       return;
     }
 
     res.status(200).json({
       success: true,
-      giftCard
+      giftCard: publicGiftCard
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
 export const getCouponByCode = async (req: Request, res: Response): Promise<void> => {
   try {
     const { code } = req.params;
-    if (!code) {
-      res.status(400).json({ success: false, message: 'Please enter a coupon code' });
+    if (!isNonEmptyString(code)) {
+      res.status(400).json({ success: false, message: 'Please enter a valid coupon code' });
       return;
     }
 
@@ -539,7 +599,7 @@ export const getCouponByCode = async (req: Request, res: Response): Promise<void
       coupon
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -555,7 +615,7 @@ export const getActiveCoupons = async (req: Request, res: Response): Promise<voi
       coupons: activeCoupons
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -568,7 +628,7 @@ export const adminGetCoupons = async (req: Request, res: Response): Promise<void
     const coupons = await Coupon.find().sort({ createdAt: -1 });
     res.status(200).json({ success: true, coupons });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -579,6 +639,10 @@ export const adminDeleteCoupon = async (req: Request, res: Response): Promise<vo
       return;
     }
     const { id } = req.params;
+    if (!Types.ObjectId.isValid(id)) {
+      res.status(400).json({ success: false, message: 'Invalid coupon ID' });
+      return;
+    }
     const coupon = await Coupon.findByIdAndDelete(id);
     if (!coupon) {
       res.status(404).json({ success: false, message: 'Coupon not found' });
@@ -586,7 +650,7 @@ export const adminDeleteCoupon = async (req: Request, res: Response): Promise<vo
     }
     res.status(200).json({ success: true, message: 'Coupon deleted successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -599,7 +663,7 @@ export const adminGetDiscounts = async (req: Request, res: Response): Promise<vo
     const discounts = await Discount.find().sort({ createdAt: -1 });
     res.status(200).json({ success: true, discounts });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -610,6 +674,10 @@ export const adminDeleteDiscount = async (req: Request, res: Response): Promise<
       return;
     }
     const { id } = req.params;
+    if (!Types.ObjectId.isValid(id)) {
+      res.status(400).json({ success: false, message: 'Invalid discount ID' });
+      return;
+    }
     const discount = await Discount.findByIdAndDelete(id);
     if (!discount) {
       res.status(404).json({ success: false, message: 'Discount not found' });
@@ -617,7 +685,7 @@ export const adminDeleteDiscount = async (req: Request, res: Response): Promise<
     }
     res.status(200).json({ success: true, message: 'Discount deleted successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 
@@ -636,7 +704,7 @@ export const getMyTransactions = async (req: Request, res: Response): Promise<vo
       transactions
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });
   }
 };
 

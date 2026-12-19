@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import { AuthContext } from '../../context/AuthContext';
+import { AdminTablePageSkeleton } from '../../Components/Skeletons/PageSkeletons';
+import { Skel } from '../../Components/Skeletons/SkeletonPrimitives';
 import axios from 'axios';
 import { Button } from 'primereact/button';
 import { DataTable } from 'primereact/datatable';
@@ -357,12 +359,7 @@ const CouponsManagement: React.FC = () => {
   );
 
   if (loadingLists) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
-        <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-        <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading Promotion Catalogs...</span>
-      </div>
-    );
+    return <AdminTablePageSkeleton statCards={0} columns={7} rows={5} actionCount={1} />;
   }
 
   return (
@@ -630,7 +627,7 @@ const CouponsManagement: React.FC = () => {
               Target {targetType === 'category' ? 'Category' : 'Product'} Value *
             </label>
             {loadingProducts ? (
-              <div style={{ padding: '0.65rem', color: '#64748b', fontSize: '0.85rem' }}>Loading selections...</div>
+              <Skel width="100%" height={42} radius={6} />
             ) : targetType === 'category' ? (
               <Dropdown
                 value={targetVal}

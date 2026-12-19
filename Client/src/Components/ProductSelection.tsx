@@ -6,6 +6,7 @@ import { Tag } from 'primereact/tag';
 import { Rating } from 'primereact/rating';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import { SkelProductDetailModal } from './Skeletons/SkeletonPrimitives';
 import { useNavigate } from 'react-router-dom';
 
 interface Product {
@@ -922,10 +923,7 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
             </div>
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '50px' }}>
-            <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-            <p style={{ marginTop: '16px', color: '#52c41a', fontWeight: 600 }}>Loading product details...</p>
-          </div>
+          <SkelProductDetailModal />
         )}
       </Dialog>
     </div>

@@ -1,4 +1,6 @@
 import Cart, { ICartItem } from "../Models/Cart_Items";
+import Product from "../Models/Products";
+import Discount from "../Models/Discount";
 import { Request, Response, NextFunction } from "express";
 
 const Add_Cart_item = async (req: Request, res: Response): Promise<void> => {
@@ -11,20 +13,61 @@ const Add_Cart_item = async (req: Request, res: Response): Promise<void> => {
 
         const newItem = req.body as ICartItem;
         
-        if (!newItem.name || !newItem.image || !newItem.original_price || !newItem.discount_price || !newItem.quantity || !newItem.category) {
-            res.status(400).json({ success: false, message: "Missing required fields" });
+        if (!newItem.name || typeof newItem.name !== 'string' || !newItem.image || typeof newItem.image !== 'string' || !newItem.category || typeof newItem.category !== 'string') {
+            res.status(400).json({ success: false, message: "Missing or invalid required fields" });
             return;
         }
 
+        const requestedQty = Math.floor(Number(newItem.quantity));
+        if (!Number.isFinite(requestedQty) || requestedQty < 1 || requestedQty > 50) {
+            res.status(400).json({ success: false, message: "Quantity must be an integer between 1 and 50" });
+            return;
+        }
+
+        const escapedName = newItem.name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const catalogProduct = await Product.findOne({ title: new RegExp(`^${escapedName}$`, 'i') }).lean();
+        let originalPrice = Number(newItem.original_price);
+        let discountPrice = Number(newItem.discount_price);
+
+        if (catalogProduct) {
+            originalPrice = catalogProduct.price;
+            const activeDiscounts = await Discount.find({ isActive: true }).lean();
+            let maxDiscount = 0;
+            for (const d of activeDiscounts) {
+                const targetVal = String(d?.targetValue || '').toLowerCase();
+                if (d?.targetType === 'product' && targetVal === catalogProduct.title.toLowerCase()) {
+                    maxDiscount = Math.max(maxDiscount, d.discountPercentage || 0);
+                } else if (d?.targetType === 'category' && targetVal === catalogProduct.category.toLowerCase()) {
+                    maxDiscount = Math.max(maxDiscount, d.discountPercentage || 0);
+                }
+            }
+            discountPrice = maxDiscount > 0 ? Number((originalPrice * (1 - maxDiscount / 100)).toFixed(2)) : originalPrice;
+        } else if (!Number.isFinite(originalPrice) || originalPrice <= 0 || !Number.isFinite(discountPrice) || discountPrice <= 0) {
+            res.status(400).json({ success: false, message: "Invalid item price" });
+            return;
+        }
+
+        const sanitizedItem: ICartItem = {
+            name: catalogProduct ? catalogProduct.title : newItem.name.trim().slice(0, 150),
+            image: catalogProduct ? catalogProduct.image : newItem.image.trim().slice(0, 500),
+            original_price: originalPrice,
+            discount_price: discountPrice,
+            quantity: requestedQty,
+            category: catalogProduct ? catalogProduct.category : newItem.category.trim().slice(0, 80),
+            description: typeof newItem.description === 'string' ? newItem.description.slice(0, 500) : '',
+        };
+
         let cart = await Cart.findOne({ user: userId });
         if (!cart) {
-            cart = new Cart({ user: userId, items: [newItem] });
+            cart = new Cart({ user: userId, items: [sanitizedItem] });
         } else {
-            const itemIndex = cart.items.findIndex(item => item.name.toLowerCase() === newItem.name.toLowerCase());
+            const itemIndex = cart.items.findIndex(item => item.name.toLowerCase() === sanitizedItem.name.toLowerCase());
             if (itemIndex > -1) {
-                cart.items[itemIndex].quantity += newItem.quantity || 1;
+                cart.items[itemIndex].quantity = Math.min(50, cart.items[itemIndex].quantity + sanitizedItem.quantity);
+                cart.items[itemIndex].original_price = sanitizedItem.original_price;
+                cart.items[itemIndex].discount_price = sanitizedItem.discount_price;
             } else {
-                cart.items.push(newItem);
+                cart.items.push(sanitizedItem);
             }
         }
         await cart.save();
@@ -107,10 +150,10 @@ const Update_Cart_Item_Quantity = async (req: Request, res: Response): Promise<v
         }
 
         const { _id, quantity } = req.body;
-        if (!_id || typeof quantity !== 'number' || quantity < 1) {
+        if (!_id || typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
             res.status(400).json({
                 success: false,
-                message: "Invalid _id or quantity. Quantity must be a positive number."
+                message: "Invalid _id or quantity. Quantity must be an integer between 1 and 50."
             });
             return;
         }

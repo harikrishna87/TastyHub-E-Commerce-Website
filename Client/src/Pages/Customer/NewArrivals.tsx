@@ -8,6 +8,8 @@ import { BreadCrumb } from 'primereact/breadcrumb';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../../context/AuthContext';
+import { NewArrivalsSkeleton } from '../../Components/Skeletons/PageSkeletons';
+import { SkelProductDetailModal } from '../../Components/Skeletons/SkeletonPrimitives';
 
 interface Product {
     _id: string;
@@ -238,20 +240,7 @@ const NewArrivals = () => {
     };
 
     if (loading) {
-        return (
-            <div style={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minHeight: '75vh',
-                flexDirection: 'column',
-                gap: '1rem',
-                backgroundColor: 'transparent'
-            }}>
-                <i className="pi pi-spin pi-spinner" style={{ fontSize: '3rem', color: '#22c55e' }} />
-                <span style={{ color: '#22c55e', fontWeight: 600 }}>Loading New Arrivals...</span>
-            </div>
-        );
+        return <NewArrivalsSkeleton />;
     }
 
     return (
@@ -639,10 +628,7 @@ const NewArrivals = () => {
                         </div>
                     </div>
                 ) : (
-                    <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                        <i className="pi pi-spin pi-spinner" style={{ fontSize: '2.5rem', color: '#22c55e' }} />
-                        <p style={{ marginTop: '12px', color: '#6b7280' }}>Loading product details...</p>
-                    </div>
+                    <SkelProductDetailModal />
                 )}
             </Dialog>
         </div>

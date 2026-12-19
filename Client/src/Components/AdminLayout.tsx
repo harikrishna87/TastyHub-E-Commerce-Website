@@ -1,5 +1,5 @@
 import React, { useContext, useState, useEffect, useCallback } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { Sidebar } from 'primereact/sidebar';
 import axios from 'axios';
@@ -12,7 +12,6 @@ interface AdminLayoutProps {
 
 const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const auth = useContext(AuthContext);
-  const navigate = useNavigate();
   const location = useLocation();
   
   const [timeStr, setTimeStr] = useState<string>('');
@@ -250,9 +249,10 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
   const handleLogout = async () => {
     if (auth?.logout) {
-      await auth.logout();
-      navigate('/');
+      await auth.logout('/admin/auth');
+      return;
     }
+    window.location.replace('/admin/auth');
   };
 
   return (

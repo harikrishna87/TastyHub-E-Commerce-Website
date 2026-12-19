@@ -5,6 +5,7 @@ import DeliveryReview from '../Models/DeliveryReview';
 import Product from '../Models/Products';
 import User from '../Models/Users';
 import Order from '../Models/Orders';
+import { getPublicErrorMessage } from '../Utils/security';
 
 export const createProductReview = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -74,7 +75,7 @@ export const createProductReview = async (req: Request, res: Response): Promise<
       res.status(400).json({ success: false, message: 'You have already submitted a rating for this product in this order.' });
       return;
     }
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Review operation failed') });
   }
 };
 
@@ -96,7 +97,7 @@ export const getProductReviews = async (req: Request, res: Response): Promise<vo
       reviews,
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Review operation failed') });
   }
 };
 
@@ -198,7 +199,7 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
       res.status(400).json({ success: false, message: 'You have already submitted feedback for this delivery.' });
       return;
     }
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Review operation failed') });
   }
 };
 
@@ -223,6 +224,6 @@ export const adminGetDeliveryReviews = async (req: Request, res: Response): Prom
       reviews,
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Review operation failed') });
   }
 };
