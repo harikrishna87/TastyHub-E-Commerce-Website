@@ -15,6 +15,8 @@ const UserSchema: Schema = new Schema<IUser>({
     type: String,
     required: [true, 'Email is required'],
     unique: true,
+    lowercase: true,
+    trim: true,
     match: [
       /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/,
       'Please enter a valid email',
@@ -47,6 +49,11 @@ const UserSchema: Schema = new Schema<IUser>({
     default: true,
   },
   walletBalance: {
+    type: Number,
+    default: 0,
+    min: [0, 'Wallet balance cannot be negative'],
+  },
+  tokenVersion: {
     type: Number,
     default: 0,
   },
@@ -83,18 +90,15 @@ const UserSchema: Schema = new Schema<IUser>({
 },
   { timestamps: true });
 
-UserSchema.pre<IUser>('save', async function (next) {
+UserSchema.pre<IUser>('save', async function () {
   if (!this.isModified('password') || !this.password) {
-    next();
     return;
   }
   if ((this as any).$locals?.passwordAlreadyHashed) {
-    next();
     return;
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
-  next();
 });
 
 UserSchema.methods.comparePassword = async function (enteredPassword: string): Promise<boolean> {
@@ -108,9 +112,14 @@ UserSchema.methods.getJwtToken = function (): string {
   }
 
   return (jwt.sign as any)(
-    { id: this._id.toString(), role: this.role },
+    {
+      id: this._id.toString(),
+      role: this.role,
+      tokenVersion: this.tokenVersion || 0,
+      type: 'access',
+    },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRE }
+    { expiresIn: process.env.ACCESS_TOKEN_EXPIRE || '15m' }
   );
 };
 

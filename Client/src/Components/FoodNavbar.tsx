@@ -15,6 +15,7 @@ import {
   SquaresFour,
 } from '@phosphor-icons/react';
 import { AuthContext } from '../context/AuthContext';
+import { getJsonSecurityHeaders } from '../utils/securityHeaders';
 import axios from 'axios';
 
 interface NavMenuItem {
@@ -77,14 +78,12 @@ const FoodNavbar: React.FC = () => {
 
   useEffect(() => {
     const fetchAnnouncements = async () => {
-      const token = auth?.token || localStorage.getItem('token');
-      if (!token) {
+      if (!auth?.isAuthenticated) {
         setAnnouncements([]);
         return;
       }
       try {
         const res = await axios.get(`${backendUrl}/api/promo/coupons/announcements`, {
-          headers: { Authorization: `Bearer ${token}` },
           withCredentials: true,
         });
         if (res.data.success) {
@@ -98,7 +97,7 @@ const FoodNavbar: React.FC = () => {
     fetchAnnouncements();
     const interval = setInterval(fetchAnnouncements, 60000);
     return () => clearInterval(interval);
-  }, [auth?.isAuthenticated, auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   const getActiveKey = (pathname: string): string => {
     if (pathname === '/' || pathname === '/home' || pathname === '/user/home') return 'home';
@@ -118,7 +117,7 @@ const FoodNavbar: React.FC = () => {
   const isAdmin = auth?.user?.role === 'admin';
 
   const fetchCartCount = async () => {
-    if (!auth?.isAuthenticated || !auth?.token) {
+    if (!auth?.isAuthenticated) {
       setCartCount(0);
       return;
     }
@@ -126,10 +125,7 @@ const FoodNavbar: React.FC = () => {
     try {
       const res = await fetch(`${backendUrl}/api/cart/get_cart_items`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Content-Type': 'application/json',
-        },
+        headers: getJsonSecurityHeaders(true),
         credentials: 'include',
       });
 
@@ -152,7 +148,7 @@ const FoodNavbar: React.FC = () => {
 
   useEffect(() => {
     let pollingInterval: ReturnType<typeof setInterval> | null = null;
-    if (auth?.isAuthenticated && auth?.token) {
+    if (auth?.isAuthenticated) {
       fetchCartCount();
       pollingInterval = setInterval(fetchCartCount, 10000);
     } else {
@@ -160,7 +156,7 @@ const FoodNavbar: React.FC = () => {
     }
 
     const handleCartUpdate = () => {
-      if (auth?.isAuthenticated && auth?.token) {
+      if (auth?.isAuthenticated) {
         fetchCartCount();
       }
     };
@@ -173,7 +169,7 @@ const FoodNavbar: React.FC = () => {
       if (pollingInterval) clearInterval(pollingInterval);
       delete (window as any).updateCartCount;
     };
-  }, [auth?.isAuthenticated, auth?.token]);
+  }, [auth?.isAuthenticated]);
 
   const logout = async () => {
     const redirectPath =
@@ -279,11 +275,11 @@ const FoodNavbar: React.FC = () => {
             <img
               src="/logo.png"
               alt="TastyHub logo"
-              width={28}
-              height={28}
-              style={{ width: '28px', height: '28px', objectFit: 'contain', display: 'block' }}
+              width={34}
+              height={34}
+              style={{ width: '34px', height: '34px', objectFit: 'contain', display: 'block' }}
             />
-            <span className="title-2" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+            <span className="title-2 th-nav-brand-text" style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '1.35rem', letterSpacing: '-0.02em' }}>
               TastyHub
             </span>
           </NavLink>
@@ -317,7 +313,7 @@ const FoodNavbar: React.FC = () => {
                     aria-label="Open wishlist"
                     title="Wishlist"
                   >
-                    <Heart size={20} weight="regular" />
+                    <Heart size={23} weight="regular" />
                   </button>
                 )}
 
@@ -328,7 +324,7 @@ const FoodNavbar: React.FC = () => {
                   aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : 'Open cart'}
                   title="Cart"
                 >
-                  <ShoppingCart size={20} weight="regular" />
+                  <ShoppingCart size={23} weight="regular" />
                   {cartCount > 0 && (
                     <span className="th-cart-badge caption-3" aria-hidden="true">
                       {cartCount}
@@ -347,7 +343,7 @@ const FoodNavbar: React.FC = () => {
                 title="Log out"
                 style={{ color: 'var(--danger)' }}
               >
-                <SignOut size={20} weight="regular" />
+                <SignOut size={23} weight="regular" />
               </button>
             )}
 

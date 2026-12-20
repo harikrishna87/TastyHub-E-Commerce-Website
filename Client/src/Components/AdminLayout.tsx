@@ -88,10 +88,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   }, [location.pathname, location.search]);
 
   const fetchNotifications = useCallback(async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
         withCredentials: true,
       };
       const res = await axios.get(`${backendUrl}/api/admin/notifications`, config);
@@ -102,7 +101,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     } catch (err) {
       console.error('Error fetching admin notifications:', err);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     fetchNotifications();
@@ -111,10 +110,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   }, [fetchNotifications]);
 
   const handleMarkAsRead = async (id: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
         withCredentials: true,
       };
       const res = await axios.patch(`${backendUrl}/api/admin/notifications/${id}/read`, {}, config);
@@ -127,10 +125,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   };
 
   const handleMarkAllAsRead = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
         withCredentials: true,
       };
       const res = await axios.patch(`${backendUrl}/api/admin/notifications/read-all`, {}, config);
@@ -144,10 +141,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
   const handleDeleteNotification = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
         withCredentials: true,
       };
       const res = await axios.delete(`${backendUrl}/api/admin/notifications/${id}`, config);
@@ -160,10 +156,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   };
 
   const handleDeleteAllNotifications = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
         withCredentials: true,
       };
       const res = await axios.delete(`${backendUrl}/api/admin/notifications`, config);

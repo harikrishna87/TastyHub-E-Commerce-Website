@@ -23,11 +23,13 @@ const SystemSettingsSchema: Schema = new Schema<ISystemSettings>({
   },
   freeDeliveryMinAmount: {
     type: Number,
-    default: 500
+    default: 500,
+    min: [0, 'Free delivery minimum cannot be negative']
   },
   flatDeliveryFee: {
     type: Number,
-    default: 40
+    default: 40,
+    min: [0, 'Flat delivery fee cannot be negative']
   },
   supportEmail: {
     type: String,

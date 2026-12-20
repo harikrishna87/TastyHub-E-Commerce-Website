@@ -1,5 +1,6 @@
 import Favorites, { IFavoriteItem } from "../Models/Favorites";
 import { Request, Response } from "express";
+import { isNonEmptyString, isSafeImageUrl } from "../Utils/security";
 
 const Add_Favorite_Item = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -9,17 +10,38 @@ const Add_Favorite_Item = async (req: Request, res: Response): Promise<void> => 
             return;
         }
 
-        const newItem = req.body as IFavoriteItem;
-        
-        if (!newItem.name || !newItem.image || !newItem.original_price || !newItem.discount_price || !newItem.category) {
-            res.status(400).json({ success: false, message: "Missing required fields" });
+        const rawItem = req.body as Partial<IFavoriteItem>;
+        const originalPrice = Number(rawItem.original_price);
+        const discountPrice = Number(rawItem.discount_price);
+
+        if (
+            !isNonEmptyString(rawItem.name) ||
+            !isSafeImageUrl(rawItem.image) ||
+            !Number.isFinite(originalPrice) || originalPrice < 0 ||
+            !Number.isFinite(discountPrice) || discountPrice < 0 ||
+            !isNonEmptyString(rawItem.category)
+        ) {
+            res.status(400).json({ success: false, message: "Missing or invalid required fields" });
             return;
         }
+
+        const newItem: IFavoriteItem = {
+            name: rawItem.name.trim().slice(0, 150),
+            image: rawItem.image.trim().slice(0, 2048),
+            original_price: originalPrice,
+            discount_price: discountPrice,
+            category: rawItem.category.trim().slice(0, 80),
+            description: typeof rawItem.description === 'string' ? rawItem.description.trim().slice(0, 500) : '',
+        };
 
         let favorites = await Favorites.findOne({ user: userId });
         if (!favorites) {
             favorites = new Favorites({ user: userId, items: [newItem] });
         } else {
+            if (favorites.items.length >= 100) {
+                res.status(400).json({ success: false, message: "Favorites list limit (100 items) reached" });
+                return;
+            }
             const exists = favorites.items.some(item => item.name.toLowerCase() === newItem.name.toLowerCase());
             if (exists) {
                 res.status(400).json({ success: false, message: "Item already exists in favorites" });

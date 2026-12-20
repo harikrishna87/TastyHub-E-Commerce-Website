@@ -4,8 +4,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-v5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![PrimeReact](https://img.shields.io/badge/PrimeReact-v10.9-06B6D4?style=for-the-badge&logo=primereact&logoColor=white)](https://primereact.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-v20-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Express.js](https://img.shields.io/badge/Express.js-v4.21-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Express.js](https://img.shields.io/badge/Express.js-v5.1-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_v9-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Google Gemini AI](https://img.shields.io/badge/Google_Gemini-AI_Assistant-8E75C2?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
 [![Razorpay](https://img.shields.io/badge/Razorpay-Payment_Gateway-0C2340?style=for-the-badge&logo=razorpay&logoColor=white)](https://razorpay.com/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
@@ -44,13 +44,15 @@ TastyHub leverages an end-to-end TypeScript architecture across client and serve
 | **Type Safety** | **TypeScript 5.7** | Strict compiler settings (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`) across both `Client` and `Server`. Clean ESLint compliance with 0 errors and 0 warnings. |
 | **UI Design System** | **PrimeReact 10 & PrimeIcons** | Accessible, responsive design system. Leverages `<DataTable>`, `<Dialog>`, `<Carousel>`, `<Timeline>`, `<Card>`, `<Tag>`, `<Rating>`, `<Toast>`, and `<Sidebar>` styled with emerald-green accents and micro-animations. |
 | **AI Dining Assistant** | **Google Gemini AI (`@google/genai`)** | Powers **TastyBot** with contextual Retrieval-Augmented Generation (RAG) over dishes, active coupons, combos, user orders, and dietary preferences. |
-| **Backend Framework** | **Node.js & Express.js** | RESTful API built on MVC architecture with TypeScript, structured routing, centralized error handling, and CORS with credentials support. |
-| **Database & ODM** | **MongoDB & Mongoose** | Distributed document database hosting Users, Sessions, Products, Carts, Orders, Combos, Coupons, Gift Cards, Reviews, Inquiries, and Telemetry. Pre-save hooks for bcrypt hashing. |
-| **Authentication** | **JWT & Google OAuth 2.0** | Secure HttpOnly cookies + Bearer token authorization, MongoDB-backed 30-day session caching (`UserSession`), and Google Social Sign-In via `google-auth-library`. |
-| **Payment Gateway** | **Razorpay SDK** | Real-time payment orders, client-side checkout integration, and server-side HMAC-SHA256 signature verification. |
-| **Email Communications** | **Brevo (formerly Sendinblue)** | Automated transactional emails, welcome onboarding messages, and 6-digit OTP codes for secure password resets. |
-| **Media Storage** | **Cloudinary SDK** | Cloud-based media storage and image transformations for user profile avatars, product photos, and restaurant banners. |
-| **Document Generation** | **jspdf & jspdf-autotable** | Client-side dynamic PDF compilation for itemized, printable customer order receipts and invoices. |
+| **Backend Framework** | **Node.js & Express 5** | RESTful API built on MVC architecture with TypeScript, Helmet security headers, strict CORS allowlists, anti-CSRF custom headers (`X-Requested-With`, `X-TH-Client`, `X-Request-Id`), request body sanitization, and centralized production-safe error handling. |
+| **Database & ODM** | **MongoDB & Mongoose 9 (`mongodb` v7)** | Distributed document database hosting Users, Sessions, Products, Carts, Orders, Combos, Coupons, Gift Cards, Reviews, Inquiries, and Telemetry. Atomic conditional updates prevent double-spend/replay races; unique sparse `paymentId` indexes protect payments. |
+| **Authentication** | **HttpOnly Access & Rotating Refresh Tokens + Google OAuth 2.0** | Zero browser `localStorage`/`sessionStorage` token storage. Issues short-lived `15m` `HttpOnly` access JWTs (`type: 'access'`, `tokenVersion` revocation) plus rotating SHA-256-hashed `HttpOnly` refresh cookies (`POST /api/auth/refresh` with reuse detection), and Google Social Sign-In with `email_verified` and CSRF `state` verification. |
+| **Payment Gateway** | **Razorpay SDK** | Real-time payment orders, server-side catalog price recalculation, amount verification (≤ 1 paisa rounding tolerance), and cross-endpoint payment replay protection across Orders and Gift Cards. |
+| **Email Communications** | **Brevo SDK v6 (`@getbrevo/brevo`)** | Zero-dependency transactional email client for order updates, welcome onboarding, gift cards, inquiries, and SHA-256-hashed 6-digit OTP codes with one-time reset tokens. |
+| **Push Notifications** | **Firebase Admin v14** | Modular Firebase Cloud Messaging integration (`firebase-admin/app`, `firebase-admin/messaging`) for order lifecycle alerts and scheduled deal notifications. |
+| **Media Storage** | **Cloudinary SDK** | Cloud-based media storage for user avatars (with magic-byte image content signature verification against MIME spoofing) and menu/banner images (protocol-validated URLs). |
+| **Backups** | **AES-256-GCM Encrypted Snapshots** | Automated scheduled & manual streaming gzip NDJSON backups encrypted at rest (`THENC1` format) with `BACKUP_ENCRYPTION_KEY`, stored on Google Drive or local disk (`Server/backups/`). |
+| **Document Generation** | **jsPDF v4 & jspdf-autotable v5** | Client-side dynamic PDF compilation for itemized customer invoices and admin analytics reports. |
 | **Data Visualization** | **Chart.js & react-chartjs-2** | Interactive multi-axis charts, telemetry graphs, and sales analytics across weekly, monthly, and yearly metrics. |
 
 ---
@@ -175,20 +177,29 @@ Accessible to administrators at `/admin/systemstats`, this module provides live 
 
 ### 7. Authentication, Sessions & Security Architecture
 
-*   **Role-Based Access Control (RBAC)**:
-    *   Strict role boundaries separating `user`, `admin`, and `delivery_executive` roles with client-side protected route guards and server-side authorization middleware.
-*   **Database-Backed Persistent Sessions**:
-    *   Replaces vulnerable local storage session tokens with secure **HttpOnly cookies** synchronized with a MongoDB `UserSession` collection with a 30-day Time-To-Live (TTL) auto-expiry.
-    *   Retains "Remember Me" sessions across browser restarts while securing access credentials.
+*   **Role-Based Access Control (RBAC) & Route Guards**:
+    *   Strict backend middleware (`protect` + `authorizeRoles`) separating `user`, `admin`, and `delivery_executive` roles, plus resource-ownership checks on orders, cart, favorites, reviews, and notifications.
+    *   Frontend route guard allowing direct access to `/`, `/user/home`, `/user/auth`, `/auth/callback`, `/admin*`, and `/delivery*`, protecting customer account routes, and showing a custom centered 404 page (`/not_found.jpg`) for any unavailable URL.
+*   **HttpOnly Short-Lived Access Token + Rotating Refresh Token**:
+    *   No JWTs or remember tokens are ever stored in `localStorage` or `sessionStorage`, and tokens are never returned in JSON auth responses.
+    *   Short-lived `15m` `HttpOnly` access JWTs (`HS256`, `type: 'access'`, `tokenVersion` revocation) paired with SHA-256-hashed rotating `HttpOnly` refresh cookies (`path: '/api/auth'`) with automatic single-flight Axios refresh and reuse revocation.
+    *   Logout, password updates, password resets, and account deactivation immediately increment `tokenVersion` and clear active `UserSession` records.
+*   **CSRF & Injection Defense**:
+    *   Custom headers (`X-Requested-With: TastyHub`, `X-TH-Client: web`, `X-Request-Id`) enforced on state-changing browser API requests after CORS preflight.
+    *   `SanitizeMiddleware` strips MongoDB `$*` operator keys, dotted keys, and prototype-pollution keys (`__proto__`, `constructor`, `prototype`) from request bodies.
+    *   Content Security Policy (CSP), HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` configured in `Client/vercel.json`, plus Helmet on Express.
+*   **Hardened OTP, Password Reset & Uploads**:
+    *   6-digit OTPs are hashed with SHA-256, rate-limited with resend caps, and verified with timing-safe comparisons. Password resets require a cryptographically random one-time `resetToken`.
+    *   Profile image uploads verify real magic-byte file signatures (JPEG, PNG, GIF, WEBP) to prevent MIME-type spoofing.
+    *   Production builds disable source maps (`sourcemap: false`), strip `debugger`/`console.log`/`console.debug`/`console.info`, and disable `__REACT_DEVTOOLS_GLOBAL_HOOK__`.
+*   **Encrypted Database Backups**:
+    *   Streaming gzip NDJSON snapshots encrypted at rest with AES-256-GCM (`BACKUP_ENCRYPTION_KEY`) and path-traversal filename validation.
 *   **Google OAuth 2.0 Integration**:
-    *   One-click social sign-in via Google OAuth, automatically provisioning user profiles and session tokens.
+    *   Authorization code flow with per-session CSRF `state` verification on the client and `email_verified` verification on the backend.
 *   **One-Click Evaluator Guest Account**:
-    *   Instant **"Login as Guest Customer"** button on the authentication screen (`guest_customer@tastyhub.com`).
-    *   Pre-funded with **₹1,000.00 wallet balance** (auto-refills if balance drops below ₹100) allowing reviewers to test the complete order lifecycle without credit cards.
-*   **Password Reset via Email OTP**:
-    *   Brevo transactional email integration delivering time-sensitive 6-digit OTP verification codes.
-*   **Interactive Password Visibility Toggles**:
-    *   Embedded eye/eye-slash icons (`pi pi-eye` / `pi pi-eye-slash`) on password fields across User, Admin, and Delivery portals.
+    *   Instant **"Login as Guest Customer"** button using a cryptographically random password (direct password login blocked). Demo wallet auto-refill is enabled only in non-production environments.
+*   **Automated Security CI**:
+    *   GitHub Actions (`.github/workflows/ci.yml`) runs Client lint/build, Server TypeScript build, and an enforcing `npm audit --audit-level=high` job on every push and pull request. **0 known vulnerabilities** across both `Client` and `Server`.
 
 ---
 
@@ -240,7 +251,7 @@ flowchart TD
 ```
 TastyHub-E-Commerce-Website/
 ├── Client/                             # React 19 Frontend Application
-│   ├── public/                         # Public static assets & favicon
+│   ├── public/                         # Public static assets, banners, logo & not_found.jpg
 │   ├── src/
 │   │   ├── Components/                 # Reusable UI components (Navbar, Footer, AdminLayout, etc.)
 │   │   │   ├── AdminLayout.tsx         # Collapsible sidebar admin dashboard layout
@@ -273,7 +284,7 @@ TastyHub-E-Commerce-Website/
 │   │   │   ├── OrderController.ts      # Checkout, lifecycle status, refunds
 │   │   │   ├── ProductController.ts    # Product catalog management
 │   │   │   └── SystemStatsController.ts# API latency, requests & database health metrics
-│   │   ├── Middleware/                 # Auth verification, RBAC, and rate limiting
+│   │   ├── Middleware/                 # Auth verification, RBAC, sanitization, metrics & rate limiting
 │   │   ├── Models/                     # Mongoose document schemas
 │   │   ├── Routes/                     # REST route endpoints
 │   │   ├── Types/                      # Backend TypeScript interfaces
@@ -295,23 +306,36 @@ Before running the application, configure your environment variables in both the
 
 ```env
 # Server Runtime
-PORT=5000
-NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
+PORT=3000
+NODE_ENV=production
+FRONTEND_URL=https://your-frontend-domain.com
 
 # Database
 MONGO_URI=your_mongodb_atlas_connection_string
 
-# Authentication & Sessions
-JWT_SECRET=your_super_secret_jwt_key
+# Authentication, Sessions & Backup Encryption
+JWT_SECRET=your_cryptographically_random_secret_at_least_32_chars
 JWT_EXPIRE=7d
-COOKIE_EXPIRE=7
+ACCESS_TOKEN_EXPIRE=15m
+COOKIE_EXPIRE=30
+BACKUP_ENCRYPTION_KEY=your_64_hex_char_backup_encryption_key
 ADMIN_EMAIL=admin@tastyhub.com
+
+# Custom API Security Headers (must match Client VITE_* values)
+REQUESTED_WITH_HEADER=X-Requested-With
+REQUESTED_WITH_VALUE=TastyHub
+CLIENT_HEADER=X-TH-Client
+CLIENT_HEADER_VALUE=web
+REQUEST_ID_HEADER=X-Request-Id
+REMEMBER_TOKEN_HEADER=X-Remember-Token
+
+# Optional Redis store for distributed rate limiting
+REDIS_URL=
 
 # Google OAuth 2.0 (Social Sign-In)
 GOOGLE_LOGIN_CLIENT_ID=your_google_oauth_client_id
 GOOGLE_LOGIN_CLIENT_SECRET=your_google_oauth_client_secret
-GOOGLE_REDIRECT_URI=http://localhost:5173
+GOOGLE_REDIRECT_URI=https://your-frontend-domain.com
 
 # Google Gemini AI (TastyBot Assistant)
 GEMINI_API_KEY=your_gemini_api_key
@@ -325,18 +349,34 @@ CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 
-# Brevo SMTP (Transactional Emails & OTP)
+# Brevo Transactional Emails & OTP
 BREVO_API_KEY=your_brevo_api_key
 BREVO_FROM_EMAIL=no-reply@tastyhub.com
 BREVO_FROM_NAME=TastyHub
+
+# Google Drive Automated Backups (Optional)
+GOOGLE_DRIVE_FOLDER_ID=your_google_drive_folder_id
+GOOGLE_DRIVE_REFRESH_TOKEN=your_google_drive_refresh_token
+GOOGLE_DRIVE_CLIENT_ID=your_google_drive_client_id
+GOOGLE_DRIVE_CLIENT_SECRET=your_google_drive_client_secret
+BACKUP_AUTO_ENABLED=true
+BACKUP_CRON_SCHEDULE="0 2 * * *"
+BACKUP_RETENTION_COUNT=14
 ```
 
 ### 2. Client Configuration (`Client/.env`)
 
 ```env
-VITE_BACKEND_URL=http://localhost:5000
-VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
+VITE_BACKEND_URL=https://your-backend-domain.com
+VITE_GOOGLE_CLIENT_ID=your_google_oauth_client_id
+VITE_REQUESTED_WITH_HEADER=X-Requested-With
+VITE_REQUESTED_WITH_VALUE=TastyHub
+VITE_CLIENT_HEADER=X-TH-Client
+VITE_CLIENT_HEADER_VALUE=web
+VITE_REQUEST_ID_HEADER=X-Request-Id
 ```
+
+> Never put secrets or private API keys in `VITE_*` variables. Generate `BACKUP_ENCRYPTION_KEY` using: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
 ---
 
@@ -358,7 +398,7 @@ cd TastyHub-E-Commerce-Website
 cd Server
 npm install
 npm run build      # Compiles TypeScript files into dist/
-npm start          # Starts server on http://localhost:5000
+npm start          # Starts server on http://localhost:3000
 ```
 > Alternatively, run `npm run dev` for development with automatic restarts.
 
@@ -367,14 +407,14 @@ Open a new terminal tab or window:
 ```bash
 cd Client
 npm install
-npm run dev        # Launches Vite development server on http://localhost:5173
+npm start          # Launches Vite development server on http://localhost:5173
 ```
 
 ### Step 4: Access the Application
 - **Customer Portal**: `http://localhost:5173`
 - **Delivery Partner Portal**: `http://localhost:5173/delivery`
-- **Admin Sign-In**: `http://localhost:5173/admin/auth`
-- **Instant Guest Testing**: Click **"Login as Guest Customer"** on the customer sign-in page to explore all features with a pre-loaded ₹1,000 wallet balance.
+- **Admin Sign-In**: `http://localhost:5173/admin` (redirects to `/admin/auth`)
+- **Instant Guest Testing**: Click **"Login as Guest Customer"** on the customer sign-in page (non-production pre-loads a ₹1,000 demo wallet balance).
 
 ---
 
@@ -383,13 +423,22 @@ npm run dev        # Launches Vite development server on http://localhost:5173
 TastyHub maintains strict code quality and type safety standards:
 
 ```bash
-# Run ESLint across the Client codebase (0 errors, 0 warnings enforced)
+# Client lint, build & security audit
 cd Client
 npm run lint
-
-# Compile and verify TypeScript project build
 npm run build
+npm audit
+
+# Server build & security audit
+cd ../Server
+npm run build
+npm audit
 ```
+
+### Production Deployment Checklist
+- Deploy **`Server` before (or together with) `Client`** so CORS allows `X-Requested-With`, `X-TH-Client`, and `X-Request-Id` and `/api/auth/refresh` is live.
+- Ensure `NODE_ENV=production`, `JWT_SECRET` (≥ 32 chars), and `BACKUP_ENCRYPTION_KEY` (copied from local `Server/.env`) are configured on your backend host.
+- Smoke-test login/refresh/logout, Razorpay checkout, Brevo emails, Firebase notifications, MongoDB Atlas queries, and PDF exports on HTTPS staging before going live.
 
 ---
 

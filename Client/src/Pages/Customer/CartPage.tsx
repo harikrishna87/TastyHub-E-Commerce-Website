@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
+import { getJsonSecurityHeaders } from '../../utils/securityHeaders';
 import { CartPageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { Button } from 'primereact/button';
 import { Toast } from 'primereact/toast';
@@ -27,14 +28,12 @@ const CartPage: React.FC = () => {
   const toastRef = useRef<Toast>(null);
 
   const fetchSettings = async (): Promise<void> => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const res = await fetch(`${backendUrl}/api/auth/settings`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${auth.token}`,
-          'Content-Type': 'application/json'
-        }
+        credentials: 'include',
+        headers: getJsonSecurityHeaders(true)
       });
       const data = await res.json();
       if (data?.success && data.settings) {
@@ -47,7 +46,7 @@ const CartPage: React.FC = () => {
   };
 
   const fetchCartItems = async (): Promise<void> => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
@@ -55,10 +54,7 @@ const CartPage: React.FC = () => {
     try {
       const res = await fetch(`${backendUrl}/api/cart/get_cart_items`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${auth.token}`,
-          'Content-Type': 'application/json'
-        },
+        headers: getJsonSecurityHeaders(true),
         credentials: 'include'
       });
 
@@ -93,7 +89,7 @@ const CartPage: React.FC = () => {
 
   const handleQuantityUpdate = async (_id: string, newQty: number) => {
     if (newQty < 1) return;
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     setCartItems(prev => prev.map(item => item._id === _id ? { ...item, quantity: newQty } : item));
 
@@ -101,7 +97,6 @@ const CartPage: React.FC = () => {
       const res = await fetch(`${backendUrl}/api/cart/update_cart_quantity`, {
         method: 'PATCH',
         headers: {
-          'Authorization': `Bearer ${auth.token}`,
           'Content-Type': 'application/json',
         },
         credentials: 'include',
@@ -123,17 +118,14 @@ const CartPage: React.FC = () => {
   };
 
   const handleDeleteItem = async (name: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     setCartItems(prev => prev.filter(item => item.name !== name));
 
     try {
       const res = await fetch(`${backendUrl}/api/cart/delete_cart_item/${encodeURIComponent(name)}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${auth.token}`,
-          'Content-Type': 'application/json'
-        },
+        headers: getJsonSecurityHeaders(true),
         credentials: 'include'
       });
 

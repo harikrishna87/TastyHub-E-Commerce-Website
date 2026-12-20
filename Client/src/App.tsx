@@ -1,6 +1,6 @@
 import React, { useContext, useRef, useEffect } from 'react'
 import './App.css'
-import { Route, Routes, Navigate, useLocation } from 'react-router-dom'
+import { Route, Routes, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Toast } from 'primereact/toast'
 import Home from "./Pages/Customer/Home"
 import Store from "./Pages/Customer/Store"
@@ -9,7 +9,7 @@ import Contact from './Pages/Customer/Contact'
 import FoodFooter from './Components/FoodFooter'
 import PrivacyPolicy from './Pages/Customer/PrivacyPolicy'
 import TermsOfService from './Pages/Customer/TermsOfService'
-import { AuthProvider, AuthContext } from './context/AuthContext'
+import { AuthContext } from './context/AuthContext'
 import AuthPage from './Pages/Customer/UserAuth'
 import ChatbotWidget from './Components/ChatbotWidget'
 
@@ -49,6 +49,7 @@ import NotFound from './Pages/Customer/NotFound'
 const AppContent: React.FC = () => {
   const auth = useContext(AuthContext)
   const location = useLocation()
+  const navigate = useNavigate()
 
   const isDeliveryRoute =
     location.pathname.startsWith('/delivery') ||
@@ -61,10 +62,82 @@ const AppContent: React.FC = () => {
     location.pathname === '/home' ||
     location.pathname === '/user/home'
 
+  // Restrict direct address-bar URL modifications to known internal customer routes,
+  // while letting /admin*, /delivery*, /, /home, /user/home, /user/auth, /auth, /auth/callback load directly.
+  // Any unavailable/unknown URL falls through untouched so React Router renders <NotFound />.
+  useEffect(() => {
+    const p = location.pathname
+    const isAlwaysAllowed =
+      p === '/' ||
+      p === '/home' ||
+      p === '/user/home' ||
+      p === '/user/auth' ||
+      p === '/auth' ||
+      p === '/auth/callback' ||
+      p.startsWith('/admin') ||
+      p.startsWith('/delivery') ||
+      p.startsWith('/deivery')
+
+    if (isAlwaysAllowed) {
+      sessionStorage.setItem('th_last_inapp_route', p)
+      return
+    }
+
+    const knownCustomerRoutes = new Set([
+      '/user/menu-items',
+      '/menu-items',
+      '/user/contact',
+      '/contact',
+      '/user/profilepage',
+      '/profilepage',
+      '/user/privacy',
+      '/privacy',
+      '/user/faq',
+      '/faq',
+      '/user/cart',
+      '/cart',
+      '/user/wishlist',
+      '/wishlist',
+      '/user/checkout',
+      '/checkout',
+      '/user/newarrivals',
+      '/newarrivals',
+      '/user/dealsdiscount',
+      '/dealsdiscount',
+      '/user/giftcards',
+      '/giftcards',
+      '/user/combodeals',
+      '/combodeals',
+      '/user/shoppinginfo',
+      '/shoppinginfo',
+      '/user/returnexchanges',
+      '/returnexchanges',
+      '/user/terms',
+      '/terms',
+    ])
+
+    // Unknown URL -> let <Route path="*" element={<NotFound />} /> render
+    if (!knownCustomerRoutes.has(p)) {
+      return
+    }
+
+    const lastInAppRoute = sessionStorage.getItem('th_last_inapp_route')
+    const isDirectLoad = location.key === 'default'
+
+    if (isDirectLoad && lastInAppRoute !== p) {
+      sessionStorage.setItem('th_last_inapp_route', '/user/home')
+      navigate('/user/home', { replace: true })
+      return
+    }
+
+    sessionStorage.setItem('th_last_inapp_route', p)
+  }, [location.pathname, location.key, navigate])
+
   if (auth?.isAuthenticated && auth.user?.role === 'admin') {
     return (
       <AdminLayout>
         <Routes>
+          <Route path="/admin" element={<Navigate to="/admin/home" replace />} />
           <Route path="/admin/home" element={<OrderAnalytics />} />
           <Route path="/admin/orderanalytics" element={<Navigate to="/admin/home" replace />} />
           <Route path='/admin/productspage' element={<ProductsPage />} />
@@ -80,7 +153,7 @@ const AppContent: React.FC = () => {
           <Route path='/admin/systemstats' element={<SystemStats />} />
           <Route path='/admin/backup' element={<DatabaseBackup />} />
           <Route path='/auth/callback' element={<GoogleCallback />} />
-          <Route path="*" element={<Navigate to="/admin/home" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </AdminLayout>
     )
@@ -92,7 +165,7 @@ const AppContent: React.FC = () => {
         <Route path="/delivery/home" element={<DeliveryDashboard />} />
         <Route path="/delivery/dashboard" element={<Navigate to="/delivery/home" replace />} />
         <Route path='/auth/callback' element={<GoogleCallback />} />
-        <Route path="*" element={<Navigate to="/delivery/home" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     )
   }
@@ -122,17 +195,19 @@ const AppContent: React.FC = () => {
           <Route path="/menu-items" element={<Navigate to="/user/menu-items" replace />} />
           <Route path="/user/contact" element={<Contact />} />
           <Route path="/contact" element={<Navigate to="/user/contact" replace />} />
-          <Route path='/user/profilepage' element={<ProfilePage />} />
+          <Route element={<ProtectedRoute allowedRoles={['user']} />}>
+            <Route path='/user/profilepage' element={<ProfilePage />} />
+            <Route path='/user/cart' element={<CartPage />} />
+            <Route path='/user/wishlist' element={<WishlistPage />} />
+            <Route path='/user/checkout' element={<CheckoutPage />} />
+          </Route>
           <Route path='/profilepage' element={<Navigate to="/user/profilepage" replace />} />
           <Route path="/user/privacy" element={<PrivacyPolicy />} />
           <Route path="/privacy" element={<Navigate to="/user/privacy" replace />} />
           <Route path='/user/faq' element={<FAQ />} />
           <Route path='/faq' element={<Navigate to="/user/faq" replace />} />
-          <Route path='/user/cart' element={<CartPage />} />
           <Route path='/cart' element={<Navigate to="/user/cart" replace />} />
-          <Route path='/user/wishlist' element={<WishlistPage />} />
           <Route path='/wishlist' element={<Navigate to="/user/wishlist" replace />} />
-          <Route path='/user/checkout' element={<CheckoutPage />} />
           <Route path='/checkout' element={<Navigate to="/user/checkout" replace />} />
           <Route path='/user/newarrivals' element={<NewArrivals />} />
           <Route path='/newarrivals' element={<Navigate to="/user/newarrivals" replace />} />
@@ -154,6 +229,7 @@ const AppContent: React.FC = () => {
           <Route path='/delivery' element={<DeliveryLandingPage />} />
           <Route path='/deivery' element={<DeliveryLandingPage />} />
           <Route path='/delivery/auth' element={<DeliveryAuth />} />
+          <Route path='/admin' element={<Navigate to="/admin/auth" replace />} />
           <Route path='/admin/auth' element={<AdminAuth />} />
 
           <Route element={<ProtectedRoute allowedRoles={['delivery_executive']} />}>
@@ -161,9 +237,8 @@ const AppContent: React.FC = () => {
             <Route path="/delivery/dashboard" element={<Navigate to="/delivery/home" replace />} />
           </Route>
 
-          <Route path="/admin/home" element={<Navigate to="/user/home" replace />} />
-          <Route path="/admin/orderanalytics" element={<Navigate to="/user/home" replace />} />
-          <Route path="/admin/*" element={<Navigate to="/user/home" replace />} />
+          <Route path="/admin/home" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/orderanalytics" element={<Navigate to="/admin/auth" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -186,10 +261,10 @@ function App() {
   }, [])
 
   return (
-    <AuthProvider>
+    <>
       <Toast ref={globalToastRef} />
       <AppContent />
-    </AuthProvider>
+    </>
   )
 }
 

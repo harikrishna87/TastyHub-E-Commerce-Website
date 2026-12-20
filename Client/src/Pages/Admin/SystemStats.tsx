@@ -132,7 +132,7 @@ const SystemStats: React.FC = () => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
   const fetchStats = useCallback(async (showSilence: boolean = false) => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
@@ -146,9 +146,6 @@ const SystemStats: React.FC = () => {
     setError(null);
     try {
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-        },
         withCredentials: true,
       };
 
@@ -165,7 +162,7 @@ const SystemStats: React.FC = () => {
       setLoading(false);
       setIsRefreshing(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     fetchStats(false);

@@ -12,7 +12,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "@getbrevo/brevo": "^3.0.1",
+    "@getbrevo/brevo": "^6.4.0",
     "@google/genai": "^2.15.0",
     "@iroomit/rate-limit-mongodb": "^1.0.1",
     "bcryptjs": "^3.0.2",
@@ -22,19 +22,17 @@
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "express-rate-limit": "^8.5.2",
-    "firebase-admin": "^13.6.0",
+    "firebase-admin": "^14.7.0",
     "google-auth-library": "^10.6.2",
     "helmet": "^8.2.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.14.0",
+    "mongoose": "^9.13.6",
     "multer": "^2.0.2",
     "node-cron": "^4.2.1",
     "nodemon": "^3.1.10",
-    "passport": "^0.7.0",
     "rate-limit-redis": "^5.0.0",
     "razorpay": "^2.9.6",
-    "redis": "^6.0.0",
-    "ts-node-dev": "^2.0.0"
+    "redis": "^6.0.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -47,8 +45,10 @@
     "@types/multer": "^2.0.0",
     "@types/node": "^22.15.3",
     "@types/node-cron": "^3.0.11",
-    "@types/passport": "^1.0.17",
     "ts-node": "^10.9.2",
     "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "mongodb": "^7.9.1"
   }
 }

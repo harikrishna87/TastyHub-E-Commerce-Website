@@ -34,6 +34,7 @@ const OrderSchema: Schema = new Schema<IOrder>({
   totalAmount: {
     type: Number,
     required: true,
+    min: [0, 'Total amount cannot be negative'],
   },
   deliveryStatus: {
     type: String,
@@ -59,6 +60,9 @@ const OrderSchema: Schema = new Schema<IOrder>({
   },
   paymentId: {
     type: String,
+    unique: true,
+    sparse: true,
+    trim: true,
   },
   isProductRated: {
     type: Boolean,
@@ -71,10 +75,12 @@ const OrderSchema: Schema = new Schema<IOrder>({
   walletDeduction: {
     type: Number,
     default: 0,
+    min: [0, 'Wallet deduction cannot be negative'],
   },
   giftCardDeduction: {
     type: Number,
     default: 0,
+    min: [0, 'Gift card deduction cannot be negative'],
   },
   giftCardCode: {
     type: String,

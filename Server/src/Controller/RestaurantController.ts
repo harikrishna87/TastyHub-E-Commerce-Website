@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { Types } from "mongoose";
 import Restaurant from "../Models/Restaurant";
-import { getPublicErrorMessage } from "../Utils/security";
+import { getPublicErrorMessage, isSafeImageUrl } from "../Utils/security";
 
 const defaultRestaurants = [
   {
@@ -161,6 +161,9 @@ export const createRestaurant = async (req: Request, res: Response) => {
         message: "Please fill in all required fields (name, category, image, deliveryTime, costForTwo)"
       });
     }
+    if (!isSafeImageUrl(image)) {
+      return res.status(400).json({ success: false, message: "Invalid image URL" });
+    }
 
     const restaurant = await Restaurant.create({
       name,
@@ -210,6 +213,9 @@ export const updateRestaurant = async (req: Request, res: Response) => {
       if (req.body[field] !== undefined) {
         updateData[field] = req.body[field];
       }
+    }
+    if (updateData.image !== undefined && !isSafeImageUrl(updateData.image)) {
+      return res.status(400).json({ success: false, message: "Invalid image URL" });
     }
 
     if (updateData.cuisines && typeof updateData.cuisines === 'string') {

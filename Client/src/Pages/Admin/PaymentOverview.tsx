@@ -17,7 +17,7 @@ const PaymentOverview: React.FC = () => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
   const fetchOrders = useCallback(async () => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setError('Not authenticated.');
       setLoading(false);
       return;
@@ -28,9 +28,6 @@ const PaymentOverview: React.FC = () => {
       setError(null);
       
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-        },
         withCredentials: true,
       };
 
@@ -46,7 +43,7 @@ const PaymentOverview: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     fetchOrders();

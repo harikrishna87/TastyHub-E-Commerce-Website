@@ -26,12 +26,17 @@ const getOptionalUser = async (req: Request) => {
   } else if (req.cookies && req.cookies.token) {
     token = req.cookies.token;
   }
-  if (!token) return null;
+  if (!token || token === 'none' || token === 'null' || token === 'undefined') return null;
   try {
     if (!process.env.JWT_SECRET) return null;
-    const decoded: any = jwt.verify(token, process.env.JWT_SECRET);
-    return await User.findById(decoded.id).select('-password');
-  } catch (error) {
+    const decoded: any = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    const foundUser = await User.findById(decoded.id).select('-password');
+    if (!foundUser || foundUser.isActive === false) return null;
+    const tokenVersion = typeof decoded.tokenVersion === 'number' ? decoded.tokenVersion : 0;
+    const currentVersion = typeof foundUser.tokenVersion === 'number' ? foundUser.tokenVersion : 0;
+    if (tokenVersion !== currentVersion) return null;
+    return foundUser;
+  } catch {
     return null;
   }
 };
@@ -301,9 +306,8 @@ ${faqsContext}
         }
       }
     } catch (parseError) {
-      console.error('Error parsing structured response:', parseError, responseJsonStr);
-
-      replyText = responseJsonStr;
+      console.error('Error parsing structured response:', parseError);
+      replyText = "I'm sorry, I encountered a temporary formatting issue. Please try rephrasing your question.";
     }
 
     if (user) {
@@ -320,7 +324,7 @@ ${faqsContext}
           {
             $push: {
               messages: [
-                { sender: 'user', text: message, timestamp: new Date() },
+                { sender: 'user', text: sanitizedMessage, timestamp: new Date() },
                 { sender: 'bot', text: replyText, timestamp: new Date() }
               ]
             }

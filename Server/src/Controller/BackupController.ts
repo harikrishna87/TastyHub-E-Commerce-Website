@@ -27,12 +27,15 @@ import {
   BackupCollectionEntry,
   BackupStorageKind,
   createCompressedBackup,
+  decryptBufferAesGcm,
   deleteSnapshotByName,
   enforceBackupRetention,
+  getBackupEncryptionKey,
   getBackupScheduleConfig,
   isSafeBackupFilename,
   listAllSnapshots,
   openSnapshotStream,
+  readEncryptedStreamToBuffer,
   restoreFromNdjsonGzipStream,
   startScheduledBackups,
 } from '../Utils/cloudBackupService';
@@ -297,6 +300,7 @@ export const getBackupStatus = async (req: Request, res: Response): Promise<void
         folderName,
         authMode,
         cloudConfigured: storageProvider === 'gdrive',
+        encryptionEnabled: Boolean(getBackupEncryptionKey()),
         cloudError,
       },
       schedule,
@@ -450,7 +454,24 @@ export const restoreFromSnapshot = async (req: Request, res: Response): Promise<
     const currentAdminId = (req.user as any)?._id ? String((req.user as any)._id) : undefined;
     let summary: { results: RestoreCollectionResult[]; totalInserted: number; totalSkipped: number; totalDeleted: number };
 
-    if (filename.endsWith('.ndjson.gz')) {
+    if (filename.endsWith('.ndjson.gz.enc')) {
+      const encKey = getBackupEncryptionKey();
+      if (!encKey) {
+        res.status(400).json({ success: false, message: 'BACKUP_ENCRYPTION_KEY is required to restore an encrypted snapshot.' });
+        return;
+      }
+      const encryptedBuf = await readEncryptedStreamToBuffer(opened.stream);
+      const decryptedGz = decryptBufferAesGcm(encryptedBuf, encKey);
+      const { Readable } = await import('stream');
+      const selectedKeys = parseSelectedKeys(req.body?.collections);
+      summary = await restoreFromNdjsonGzipStream(
+        Readable.from(decryptedGz),
+        COLLECTION_MAP,
+        selectedKeys,
+        restoreMode,
+        currentAdminId
+      );
+    } else if (filename.endsWith('.ndjson.gz')) {
       const selectedKeys = parseSelectedKeys(req.body?.collections);
       summary = await restoreFromNdjsonGzipStream(
         opened.stream,

@@ -52,13 +52,10 @@ const ChatbotWidget: React.FC = () => {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-        if (!token) return;
+        if (!auth?.isAuthenticated) return;
 
         const response = await axios.get(`${backendUrl}/api/chat/history`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          withCredentials: true,
         });
 
         if (response.data.success && response.data.messages.length > 0) {
@@ -159,9 +156,6 @@ const ChatbotWidget: React.FC = () => {
         },
         {
           withCredentials: true,
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token') || sessionStorage.getItem('token') || ''}`,
-          },
         }
       );
 

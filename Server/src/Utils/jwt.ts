@@ -3,12 +3,15 @@ import { IUser } from '../Types';
 
 interface TokenOptions {
   expires?: Date;
+  maxAge?: number;
   httpOnly: boolean;
   sameSite?: 'lax' | 'strict' | 'none';
   secure?: boolean;
 }
 
-const sendToken = (user: IUser, statusCode: number, res: Response, rememberMe: boolean = true, rememberToken?: string) => {
+const ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000;
+
+const sendToken = (user: IUser, statusCode: number, res: Response, _rememberMe: boolean = true) => {
   const token = user.getJwtToken();
 
   const req = res.req;
@@ -17,14 +20,10 @@ const sendToken = (user: IUser, statusCode: number, res: Response, rememberMe: b
 
   const options: TokenOptions = {
     httpOnly: true,
-    secure: secure,
+    secure,
     sameSite: secure ? 'none' : 'lax',
+    maxAge: ACCESS_TOKEN_MAX_AGE_MS,
   };
-
-  if (rememberMe) {
-    const cookieExpireDays = Number(process.env.COOKIE_EXPIRE) || 7;
-    options.expires = new Date(Date.now() + cookieExpireDays * 24 * 60 * 60 * 1000);
-  }
 
   res
     .status(statusCode)
@@ -37,9 +36,11 @@ const sendToken = (user: IUser, statusCode: number, res: Response, rememberMe: b
         email: user.email,
         role: user.role,
         walletBalance: user.walletBalance,
+        image: user.image,
+        shippingAddress: user.shippingAddress,
+        isAvailable: user.isAvailable,
+        deliveryStatus: user.deliveryStatus,
       },
-      token,
-      rememberToken,
     });
 };
 

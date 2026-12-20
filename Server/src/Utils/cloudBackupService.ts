@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import zlib from 'zlib';
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -19,8 +20,75 @@ import User from '../Models/Users';
 const EJSON = mongoose.mongo.BSON.EJSON;
 
 export const LOCAL_BACKUP_DIR = path.resolve(process.cwd(), 'backups');
-export const SAFE_BACKUP_FILENAME_REGEX = /^tastyhub-backup-[a-zA-Z0-9._-]+\.(json|ndjson\.gz)$/;
+export const SAFE_BACKUP_FILENAME_REGEX = /^tastyhub-backup-[a-zA-Z0-9._-]+\.(json|ndjson\.gz|ndjson\.gz\.enc)$/;
 const RESTORE_BATCH_SIZE = 500;
+const ENC_MAGIC = Buffer.from('THENC1', 'ascii');
+const ENC_IV_LEN = 12;
+const ENC_TAG_LEN = 16;
+
+export const getBackupEncryptionKey = (): Buffer | null => {
+  const raw = process.env.BACKUP_ENCRYPTION_KEY?.trim();
+  if (!raw || raw.length < 16) return null;
+  return crypto.createHash('sha256').update(raw, 'utf8').digest();
+};
+
+export const encryptBufferAesGcm = (plain: Buffer, key: Buffer): Buffer => {
+  const iv = crypto.randomBytes(ENC_IV_LEN);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([ENC_MAGIC, iv, encrypted, tag]);
+};
+
+export const decryptBufferAesGcm = (payload: Buffer, key: Buffer): Buffer => {
+  const minLen = ENC_MAGIC.length + ENC_IV_LEN + ENC_TAG_LEN;
+  if (payload.length < minLen || !payload.subarray(0, ENC_MAGIC.length).equals(ENC_MAGIC)) {
+    throw new Error('Invalid encrypted backup header');
+  }
+  const ivStart = ENC_MAGIC.length;
+  const iv = payload.subarray(ivStart, ivStart + ENC_IV_LEN);
+  const tagStart = payload.length - ENC_TAG_LEN;
+  const tag = payload.subarray(tagStart);
+  const ciphertext = payload.subarray(ivStart + ENC_IV_LEN, tagStart);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+};
+
+export const encryptFileAesGcm = (inputPath: string, outputPath: string, key: Buffer): Promise<void> => {
+  return new Promise((resolve, reject) => {
+    const iv = crypto.randomBytes(ENC_IV_LEN);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const input = fs.createReadStream(inputPath);
+    const output = fs.createWriteStream(outputPath);
+
+    output.write(ENC_MAGIC);
+    output.write(iv);
+
+    input.on('error', reject);
+    cipher.on('error', reject);
+    output.on('error', reject);
+
+    input.pipe(cipher).pipe(output, { end: false });
+    cipher.on('end', () => {
+      try {
+        output.write(cipher.getAuthTag());
+        output.end();
+      } catch (e) {
+        reject(e);
+      }
+    });
+    output.on('finish', resolve);
+  });
+};
+
+export const readEncryptedStreamToBuffer = async (stream: Readable): Promise<Buffer> => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+};
 
 export type BackupStorageKind = 'gdrive' | 'local';
 
@@ -38,7 +106,8 @@ export interface SnapshotSummary {
   filename: string;
   fileId?: string;
   storage: BackupStorageKind;
-  format: 'ndjson-gz' | 'json';
+  format: 'ndjson-gz' | 'ndjson-gz-enc' | 'json';
+  encrypted?: boolean;
   sizeBytes: number;
   createdAt: string;
   createdBy: string;
@@ -234,18 +303,26 @@ export async function createCompressedBackup(
   prefixTag = ''
 ): Promise<SnapshotSummary> {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const filename = `tastyhub-backup-${prefixTag}${stamp}.ndjson.gz`;
+  const encKey = getBackupEncryptionKey();
+  const baseFilename = `tastyhub-backup-${prefixTag}${stamp}.ndjson.gz`;
+  const filename = encKey ? `${baseFilename}.enc` : baseFilename;
+  const format: SnapshotSummary['format'] = encKey ? 'ndjson-gz-enc' : 'ndjson-gz';
 
   const driveStatus = await getDriveConnectionStatus();
   if (driveStatus.configured) {
-    const tmpPath = path.join(os.tmpdir(), `${filename}-${Date.now()}`);
-    const tmpWriteStream = fs.createWriteStream(tmpPath);
+    const tmpGzPath = path.join(os.tmpdir(), `${baseFilename}-${Date.now()}`);
+    const tmpUploadPath = encKey ? `${tmpGzPath}.enc` : tmpGzPath;
+    const tmpWriteStream = fs.createWriteStream(tmpGzPath);
 
     try {
       const stats = await streamCollectionsToGzipDestination(entries, note, createdBy, tmpWriteStream);
+      if (encKey) {
+        await encryptFileAesGcm(tmpGzPath, tmpUploadPath, encKey);
+      }
       const descriptionJson = JSON.stringify({
         app: 'TastyHub',
-        format: 'ndjson-gz',
+        format,
+        encrypted: Boolean(encKey),
         createdBy,
         note: note.slice(0, 200),
         createdAt: stats.createdAt,
@@ -255,9 +332,9 @@ export async function createCompressedBackup(
       });
 
       const uploaded = await uploadFileToGoogleDrive(
-        tmpPath,
+        tmpUploadPath,
         filename,
-        'application/gzip',
+        encKey ? 'application/octet-stream' : 'application/gzip',
         descriptionJson
       );
 
@@ -265,7 +342,8 @@ export async function createCompressedBackup(
         filename: uploaded.name,
         fileId: uploaded.id,
         storage: 'gdrive',
-        format: 'ndjson-gz',
+        format,
+        encrypted: Boolean(encKey),
         sizeBytes: uploaded.sizeBytes,
         createdAt: stats.createdAt,
         createdBy,
@@ -275,29 +353,37 @@ export async function createCompressedBackup(
         dbName: stats.dbName,
       };
     } finally {
-      if (fs.existsSync(tmpPath)) {
-        try {
-          fs.unlinkSync(tmpPath);
-        } catch {
-          // ignore temp cleanup failure
+      for (const p of [tmpGzPath, tmpUploadPath]) {
+        if (fs.existsSync(p)) {
+          try {
+            fs.unlinkSync(p);
+          } catch {
+            // ignore temp cleanup failure
+          }
         }
       }
     }
   }
 
-  // Fallback: write compressed snapshot to local disk so backups continue working before Drive setup
+  // Fallback: write compressed (and encrypted when BACKUP_ENCRYPTION_KEY is set) snapshot to local disk
   ensureLocalBackupDir();
   const fullPath = path.join(LOCAL_BACKUP_DIR, filename);
-  const writeStream = fs.createWriteStream(fullPath);
+  const tmpLocalGz = encKey ? path.join(os.tmpdir(), `${baseFilename}-${Date.now()}`) : fullPath;
+  const writeStream = fs.createWriteStream(tmpLocalGz);
 
   try {
     const stats = await streamCollectionsToGzipDestination(entries, note, createdBy, writeStream);
+    if (encKey) {
+      await encryptFileAesGcm(tmpLocalGz, fullPath, encKey);
+      if (fs.existsSync(tmpLocalGz)) fs.unlinkSync(tmpLocalGz);
+    }
     const fileStat = fs.statSync(fullPath);
 
     return {
       filename,
       storage: 'local',
-      format: 'ndjson-gz',
+      format,
+      encrypted: Boolean(encKey),
       sizeBytes: fileStat.size,
       createdAt: stats.createdAt,
       createdBy,
@@ -307,8 +393,10 @@ export async function createCompressedBackup(
       dbName: stats.dbName,
     };
   } catch (err) {
-    if (fs.existsSync(fullPath)) {
-      fs.unlinkSync(fullPath);
+    for (const p of [tmpLocalGz, fullPath]) {
+      if (fs.existsSync(p)) {
+        try { fs.unlinkSync(p); } catch { /* ignore */ }
+      }
     }
     throw err;
   }
@@ -339,7 +427,12 @@ export async function listAllSnapshots(): Promise<{
           filename: file.name,
           fileId: file.id,
           storage: 'gdrive',
-          format: file.name.endsWith('.ndjson.gz') ? 'ndjson-gz' : 'json',
+          format: file.name.endsWith('.ndjson.gz.enc')
+            ? 'ndjson-gz-enc'
+            : file.name.endsWith('.ndjson.gz')
+            ? 'ndjson-gz'
+            : 'json',
+          encrypted: file.name.endsWith('.enc'),
           sizeBytes: file.sizeBytes,
           createdAt: String(meta.createdAt || file.createdTime || new Date().toISOString()),
           createdBy: String(meta.createdBy || 'Admin'),
@@ -361,7 +454,21 @@ export async function listAllSnapshots(): Promise<{
     try {
       const fullPath = path.join(LOCAL_BACKUP_DIR, filename);
       const stat = fs.statSync(fullPath);
-      if (filename.endsWith('.ndjson.gz')) {
+      if (filename.endsWith('.ndjson.gz.enc')) {
+        snapshots.push({
+          filename,
+          storage: 'local',
+          format: 'ndjson-gz-enc',
+          encrypted: true,
+          sizeBytes: stat.size,
+          createdAt: stat.mtime.toISOString(),
+          createdBy: 'Admin',
+          note: 'AES-256-GCM encrypted snapshot',
+          totalDocuments: 0,
+          collectionCounts: {},
+          dbName: 'Encrypted',
+        });
+      } else if (filename.endsWith('.ndjson.gz')) {
         const meta = await readLocalNdjsonMeta(fullPath);
         snapshots.push({
           filename,
@@ -479,7 +586,11 @@ export async function openSnapshotStream(
     return {
       stream: await openGoogleDriveFileStream(match.id),
       storage: 'gdrive' as const,
-      contentType: filename.endsWith('.ndjson.gz') ? 'application/gzip' : 'application/json; charset=utf-8',
+      contentType: filename.endsWith('.enc')
+        ? 'application/octet-stream'
+        : filename.endsWith('.ndjson.gz')
+        ? 'application/gzip'
+        : 'application/json; charset=utf-8',
     };
   };
 
@@ -489,7 +600,11 @@ export async function openSnapshotStream(
     return {
       stream: fs.createReadStream(fullPath),
       storage: 'local' as const,
-      contentType: filename.endsWith('.ndjson.gz') ? 'application/gzip' : 'application/json; charset=utf-8',
+      contentType: filename.endsWith('.enc')
+        ? 'application/octet-stream'
+        : filename.endsWith('.ndjson.gz')
+        ? 'application/gzip'
+        : 'application/json; charset=utf-8',
     };
   };
 

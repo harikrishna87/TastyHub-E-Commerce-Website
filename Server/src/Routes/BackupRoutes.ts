@@ -19,10 +19,12 @@ const upload = multer({
     fileSize: 30 * 1024 * 1024,
   },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype === 'application/json' || file.originalname.toLowerCase().endsWith('.json')) {
+    const isJsonExt = file.originalname.toLowerCase().endsWith('.json');
+    const isJsonMime = file.mimetype === 'application/json' || file.mimetype === 'text/json';
+    if (isJsonExt && isJsonMime) {
       cb(null, true);
     } else {
-      cb(new Error('Only .json backup files are allowed'));
+      cb(new Error('Only valid .json backup files are allowed'));
     }
   },
 });

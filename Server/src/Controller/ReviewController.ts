@@ -5,7 +5,7 @@ import DeliveryReview from '../Models/DeliveryReview';
 import Product from '../Models/Products';
 import User from '../Models/Users';
 import Order from '../Models/Orders';
-import { getPublicErrorMessage } from '../Utils/security';
+import { getPublicErrorMessage, isNonEmptyString } from '../Utils/security';
 
 export const createProductReview = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -18,8 +18,9 @@ export const createProductReview = async (req: Request, res: Response): Promise<
       return;
     }
 
-    if (!rating || rating < 1 || rating > 5 || !review || !orderId) {
-      res.status(400).json({ success: false, message: 'Please provide rating (1-5 stars), feedback text, and order reference ID' });
+    const parsedRating = Number(rating);
+    if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5 || !isNonEmptyString(review) || review.trim().length > 2000 || !isNonEmptyString(orderId)) {
+      res.status(400).json({ success: false, message: 'Please provide rating (1-5 integer), feedback text (max 2000 chars), and order reference ID' });
       return;
     }
 
@@ -47,7 +48,7 @@ export const createProductReview = async (req: Request, res: Response): Promise<
 
     const updatedReview = await ProductReview.findOneAndUpdate(
       { order: orderId, product: productId },
-      { user: userId, rating, review },
+      { user: userId, rating: parsedRating, review: review.trim() },
       { new: true, upsert: true }
     );
 
@@ -89,7 +90,7 @@ export const getProductReviews = async (req: Request, res: Response): Promise<vo
     }
 
     const reviews = await ProductReview.find({ product: productId })
-      .populate('user', 'name email image')
+      .populate('user', 'name image')
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -112,8 +113,13 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
       return;
     }
 
-    if (!rating || rating < 1 || rating > 5 || !orderId) {
-      res.status(400).json({ success: false, message: 'Please provide rating and order reference ID' });
+    const parsedRating = Number(rating);
+    if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5 || !isNonEmptyString(orderId)) {
+      res.status(400).json({ success: false, message: 'Please provide a valid rating (1-5 integer) and order reference ID' });
+      return;
+    }
+    if (feedback !== undefined && feedback !== null && (typeof feedback !== 'string' || feedback.length > 2000)) {
+      res.status(400).json({ success: false, message: 'Feedback must be a string under 2000 characters' });
       return;
     }
 
@@ -139,11 +145,16 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
       return;
     }
 
-    const isComplaint = rating < 3;
+    if (order.deliveryExecutive && String(order.deliveryExecutive) !== String(deliveryExecutiveId)) {
+      res.status(400).json({ success: false, message: 'Delivery partner does not match this order' });
+      return;
+    }
 
-    let finalFeedback = feedback;
-    if (!finalFeedback || finalFeedback.trim() === '') {
-      switch (rating) {
+    const isComplaint = parsedRating < 3;
+
+    let finalFeedback = typeof feedback === 'string' ? feedback.trim() : '';
+    if (!finalFeedback) {
+      switch (parsedRating) {
         case 5:
           finalFeedback = "Excellent service! Timely, professional, and very friendly delivery partner.";
           break;
@@ -167,7 +178,7 @@ export const createDeliveryReview = async (req: Request, res: Response): Promise
 
     const updatedReview = await DeliveryReview.findOneAndUpdate(
       { order: orderId },
-      { deliveryExecutive: deliveryExecutiveId, user: userId, rating, feedback: finalFeedback, isComplaint },
+      { deliveryExecutive: deliveryExecutiveId, user: userId, rating: parsedRating, feedback: finalFeedback, isComplaint },
       { new: true, upsert: true }
     );
 

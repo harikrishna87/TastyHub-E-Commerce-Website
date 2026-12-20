@@ -18,7 +18,7 @@ import AdminNotification from '../Models/AdminNotification';
 import SystemSettings from '../Models/SystemSettings';
 import Product from '../Models/Products';
 import Discount from '../Models/Discount';
-import { getPublicErrorMessage, isNonEmptyString } from '../Utils/security';
+import { getPublicErrorMessage, isNonEmptyString, logSecurityEvent, sanitizeShippingAddress } from '../Utils/security';
 
 const razorpayInstance = new Razorpay({
   key_id: process.env.RAZORPAY_API_KEY!,
@@ -44,7 +44,7 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       return res.status(400).json({ success: false, message: 'Invalid payment method' });
     }
 
-    const shippingAddress = req.body.shippingAddress;
+    const shippingAddress = sanitizeShippingAddress(req.body.shippingAddress);
     if (!shippingAddress || !isNonEmptyString(shippingAddress.fullName) || !isNonEmptyString(shippingAddress.phone) || !isNonEmptyString(shippingAddress.addressLine1)) {
       return res.status(400).json({
         success: false,
@@ -99,8 +99,8 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
           item.discount_price = authPrice;
           verifiedItemsUpdated = true;
         }
-      } else if (item.discount_price < 0 || !Number.isFinite(item.discount_price)) {
-        return res.status(400).json({ success: false, message: `Invalid price for item ${item.name}` });
+      } else {
+        return res.status(400).json({ success: false, message: `Product "${item.name}" is no longer available in the catalog` });
       }
     }
     if (verifiedItemsUpdated) {
@@ -159,9 +159,10 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       if (couponObj) {
         if (baseTotal >= couponObj.minOrderAmount) {
           if (couponObj.discountType === 'percentage') {
-            appliedCouponDiscount = (baseTotal * couponObj.discountValue) / 100;
+            const safePct = Math.min(100, Math.max(0, Number(couponObj.discountValue) || 0));
+            appliedCouponDiscount = Number(((baseTotal * safePct) / 100).toFixed(2));
           } else {
-            appliedCouponDiscount = couponObj.discountValue;
+            appliedCouponDiscount = Math.max(0, Number(couponObj.discountValue) || 0);
           }
           finalAmount = Math.max(0, finalAmount - appliedCouponDiscount);
         }
@@ -207,12 +208,17 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
       if (!isNonEmptyString(paymentId)) {
         return res.status(400).json({ success: false, message: 'Payment ID is required for online payments' });
       }
-      const existingOrderWithPayment = await Order.findOne({ paymentId: paymentId.trim() });
-      if (existingOrderWithPayment) {
-        return res.status(400).json({ success: false, message: 'This payment ID has already been used for another order' });
+      const cleanPaymentId = paymentId.trim();
+      const [existingOrderWithPayment, existingGiftCardWithPayment] = await Promise.all([
+        Order.findOne({ paymentId: cleanPaymentId }),
+        GiftCard.findOne({ paymentId: cleanPaymentId }),
+      ]);
+      if (existingOrderWithPayment || existingGiftCardWithPayment) {
+        logSecurityEvent('PAYMENT_REPLAY_ATTEMPT', { userId: String(userId), endpoint: 'createOrder' });
+        return res.status(400).json({ success: false, message: 'This payment ID has already been used' });
       }
       try {
-        const paymentDetails = await razorpayInstance.payments.fetch(paymentId.trim());
+        const paymentDetails = await razorpayInstance.payments.fetch(cleanPaymentId);
         if (paymentDetails.status !== 'captured' && paymentDetails.status !== 'authorized') {
           return res.status(400).json({
             success: false,
@@ -226,7 +232,8 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
           });
         }
         const expectedPaise = Math.round(finalAmount * 100);
-        if (Math.abs(Number(paymentDetails.amount) - expectedPaise) > 100) {
+        if (Math.abs(Number(paymentDetails.amount) - expectedPaise) > 1) {
+          logSecurityEvent('PAYMENT_AMOUNT_MISMATCH', { userId: String(userId), expectedPaise, paidPaise: Number(paymentDetails.amount) });
           return res.status(400).json({
             success: false,
             message: `Payment verification failed. Paid amount: ₹${Number(paymentDetails.amount) / 100}, Expected: ₹${finalAmount}`
@@ -262,21 +269,36 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
 
 
       if (giftCardCode && appliedGiftCardDeduction > 0) {
-        const dbGiftCard = session ? await GiftCard.findOne({ code: giftCardCode.toUpperCase() }).session(session) : await GiftCard.findOne({ code: giftCardCode.toUpperCase() });
-        if (dbGiftCard) {
-          dbGiftCard.balance = Number((dbGiftCard.balance - appliedGiftCardDeduction).toFixed(2));
-          if (dbGiftCard.balance <= 0) {
-            dbGiftCard.isActive = false;
-          }
-          await dbGiftCard.save({ session });
+        const updatedGiftCard = await GiftCard.findOneAndUpdate(
+          {
+            code: giftCardCode.toUpperCase(),
+            isActive: true,
+            balance: { $gte: appliedGiftCardDeduction },
+          },
+          { $inc: { balance: -appliedGiftCardDeduction } },
+          { new: true, session }
+        );
+        if (!updatedGiftCard) {
+          throw new Error('Gift card balance is no longer sufficient. Please retry checkout.');
+        }
+        if (updatedGiftCard.balance <= 0.009) {
+          updatedGiftCard.balance = 0;
+          updatedGiftCard.isActive = false;
+          await updatedGiftCard.save({ session });
         }
       }
 
 
       if (useWallet && appliedWalletDeduction > 0) {
-        dbUser.walletBalance = Number(((dbUser.walletBalance || 0) - appliedWalletDeduction).toFixed(2));
-        await dbUser.save({ session });
-
+        const updatedUser = await User.findOneAndUpdate(
+          { _id: userId, walletBalance: { $gte: appliedWalletDeduction } },
+          { $inc: { walletBalance: -appliedWalletDeduction } },
+          { new: true, session }
+        );
+        if (!updatedUser) {
+          throw new Error('Insufficient wallet balance. Please retry checkout.');
+        }
+        dbUser.walletBalance = Number((updatedUser.walletBalance || 0).toFixed(2));
 
         const transactionRecord = new Transaction({
           user: userId,
@@ -289,11 +311,21 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
 
 
       if (comboId && comboDealObj) {
-        const dbCombo = session ? await ComboDeal.findById(comboId).session(session) : await ComboDeal.findById(comboId);
-        if (dbCombo) {
-          dbCombo.timesAccessed += 1;
-          dbCombo.accessedUsers.push(userId as any);
-          await dbCombo.save({ session });
+        const updatedCombo = await ComboDeal.findOneAndUpdate(
+          {
+            _id: comboId,
+            isActive: true,
+            timesAccessed: { $lt: comboDealObj.totalLimit },
+            accessedUsers: { $ne: userId },
+          },
+          {
+            $inc: { timesAccessed: 1 },
+            $addToSet: { accessedUsers: userId },
+          },
+          { new: true, session }
+        );
+        if (!updatedCombo) {
+          throw new Error('Combo deal is no longer available or already claimed.');
         }
       }
 
@@ -433,10 +465,14 @@ const createOrder = async (req: Request, res: Response, next: NextFunction) => {
 
 const getAllOrders = async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const safeLimit = Math.min(1000, Math.max(1, Number(req.query.limit) || 500));
+    const safeSkip = Math.max(0, Number(req.query.skip) || 0);
     const orders = await Order.find()
       .populate('user', 'name email image')
       .populate('deliveryExecutive', 'name email image rating')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(safeLimit)
+      .skip(safeSkip);
 
     res.status(200).json({
       success: true,
@@ -816,16 +852,19 @@ const initiateRefund = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Invalid order ID format' });
     }
 
-    const order: any = await Order.findById(id);
+    const order: any = await Order.findOneAndUpdate(
+      { _id: id, deliveryStatus: 'Cancelled', isRefunded: false },
+      { $set: { isRefunded: true, deliveryStatus: 'Refunded' } },
+      { new: true }
+    );
     if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found' });
-    }
-
-    if (order.deliveryStatus !== 'Cancelled') {
-      return res.status(400).json({ success: false, message: 'Refunds can only be initiated for Cancelled orders.' });
-    }
-
-    if (order.isRefunded) {
+      const existing = await Order.findById(id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Order not found' });
+      }
+      if (existing.deliveryStatus !== 'Cancelled') {
+        return res.status(400).json({ success: false, message: 'Refunds can only be initiated for Cancelled orders.' });
+      }
       return res.status(400).json({ success: false, message: 'Refund has already been completed for this order.' });
     }
 

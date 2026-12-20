@@ -62,16 +62,13 @@ const WishlistPage: React.FC = () => {
   };
 
   const fetchWishlist = async () => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
 
     try {
       const res = await axios.get(`${backendUrl}/api/favorites/get_favorite_items`, {
-        headers: {
-          Authorization: `Bearer ${auth.token}`
-        },
         withCredentials: true
       });
 
@@ -104,14 +101,11 @@ const WishlistPage: React.FC = () => {
   }, [auth?.isAuthenticated]);
 
   const handleRemoveFromWishlist = async (itemId: string, name: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     try {
       setRemovingItem(prev => ({ ...prev, [itemId]: true }));
       const res = await axios.delete(`${backendUrl}/api/favorites/delete_favorite_item/${itemId}`, {
-        headers: {
-          Authorization: `Bearer ${auth.token}`
-        },
         withCredentials: true
       });
 
@@ -148,7 +142,6 @@ const WishlistPage: React.FC = () => {
 
       const res = await axios.post(`${backendUrl}/api/cart/add_item`, cartItem, {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true

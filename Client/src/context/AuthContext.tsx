@@ -1,9 +1,24 @@
 import React, { createContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
 import axios from 'axios';
-import { jwtDecode } from 'jwt-decode';
 import { AuthContextType, IUser } from '../types';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const clearLegacyAuthStorage = () => {
+  try {
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    localStorage.removeItem('remember_token');
+    localStorage.removeItem('remember_me_flag');
+
+    sessionStorage.removeItem('user');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('remember_token');
+    sessionStorage.removeItem('remember_me_flag');
+  } catch (e) {
+    console.error('Failed to clear legacy storage:', e);
+  }
+};
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -12,37 +27,18 @@ interface AuthProviderProps {
 const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [user, setUser] = useState<IUser | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
+  const [, setIsLoggingOut] = useState<boolean>(false);
   const isLoggingOutRef = useRef<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-  const login = useCallback((userData: IUser, jwtToken: string, rememberToken?: string, rememberMeFlag: boolean = true) => {
-    const storage = rememberMeFlag ? localStorage : sessionStorage;
-    const otherStorage = rememberMeFlag ? sessionStorage : localStorage;
-
-    try {
-      otherStorage.removeItem('user');
-      otherStorage.removeItem('token');
-      otherStorage.removeItem('remember_token');
-      otherStorage.removeItem('remember_me_flag');
-
-      storage.setItem('user', JSON.stringify(userData));
-      storage.setItem('token', jwtToken);
-      if (rememberToken) {
-        storage.setItem('remember_token', rememberToken);
-      }
-      storage.setItem('remember_me_flag', rememberMeFlag ? 'true' : 'false');
-    } catch (e) {
-      console.error('Failed to write to storage:', e);
-    }
-
+  const login = useCallback((userData: IUser) => {
+    clearLegacyAuthStorage();
     setIsAuthenticated(true);
     setUser(userData);
-    setToken(jwtToken);
+    setError(null);
   }, []);
 
   const logout = useCallback(async (redirectTo?: string) => {
@@ -53,35 +49,25 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isLoggingOutRef.current = true;
     setIsLoggingOut(true);
 
-    const storedToken = localStorage.getItem('token') || sessionStorage.getItem('token');
-
     try {
-      await axios.post(`${backendUrl}/api/auth/logout`, {}, { 
-        headers: storedToken ? { Authorization: `Bearer ${storedToken}` } : undefined,
-        withCredentials: true,
-        timeout: 5000
-      });
+      await axios.post(
+        `${backendUrl}/api/auth/logout`,
+        {},
+        {
+          withCredentials: true,
+          timeout: 5000,
+        }
+      );
     } catch (err: any) {
       console.error('Server logout failed:', err);
-      setError('Logout failed on server. Clearing local data.');
+      setError('Logout failed on server. Clearing local session.');
     }
 
+    clearLegacyAuthStorage();
     try {
-      localStorage.removeItem('user');
-      localStorage.removeItem('token');
-
-
-
-
-      sessionStorage.removeItem('user');
-      sessionStorage.removeItem('token');
-
-
-
       localStorage.setItem('logout_intentional', 'true');
-    } catch (e) {
-      console.error('Failed to clear storage:', e);
-      setError('Failed to clear local data.');
+    } catch {
+      // ignore storage errors
     }
 
     if (redirectTo) {
@@ -92,83 +78,51 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     setIsAuthenticated(false);
     setUser(null);
-    setToken(null);
     setIsLoggingOut(false);
     isLoggingOutRef.current = false;
   }, [backendUrl]);
 
-  const loadUserFromStorage = useCallback(async () => {
-    const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
-    const storedToken = localStorage.getItem('token') || sessionStorage.getItem('token');
-
-    if (storedUser && storedToken) {
+  useEffect(() => {
+    let active = true;
+    const hydrateSession = async () => {
+      clearLegacyAuthStorage();
       try {
-        const userData: IUser = JSON.parse(storedUser);
-        const decodedToken: any = jwtDecode(storedToken);
-
-
-
-        if (decodedToken.exp * 1000 < Date.now()) {
-          console.warn('Access token expired.');
-          logout();
-        } else {
+        const res = await axios.get(`${backendUrl}/api/auth/getme`, {
+          withCredentials: true,
+        });
+        if (!active) return;
+        if (res.data?.success && res.data.user) {
           setIsAuthenticated(true);
-          setUser(userData);
-          setToken(storedToken);
+          setUser(res.data.user);
+        } else {
+          setIsAuthenticated(false);
+          setUser(null);
         }
-      } catch (e) {
-        console.error('Failed to parse user data or decode token from storage:', e);
-        setError('Failed to load user data. Logging out.');
-        logout();
-      }
-    }
-    setIsLoading(false);
-  }, [logout]);
-
-  useEffect(() => {
-    loadUserFromStorage();
-  }, [loadUserFromStorage]);
-
-
-  useEffect(() => {
-    const syncLatestProfile = async () => {
-      const storedToken = localStorage.getItem('token') || sessionStorage.getItem('token');
-      const rememberMeFlag = localStorage.getItem('remember_me_flag') === 'true' || sessionStorage.getItem('remember_me_flag') === 'true';
-      if (storedToken && isAuthenticated) {
-        try {
-          const res = await axios.get(`${backendUrl}/api/auth/getme`, {
-            headers: { Authorization: `Bearer ${storedToken}` },
-            withCredentials: true
-          });
-          if (res.data.success) {
-            setUser(res.data.user);
-            const storage = rememberMeFlag ? localStorage : sessionStorage;
-            storage.setItem('user', JSON.stringify(res.data.user));
-          }
-        } catch (err) {
-          console.error('AuthContext: silent profile sync failed:', err);
-        }
+      } catch {
+        if (!active) return;
+        setIsAuthenticated(false);
+        setUser(null);
+      } finally {
+        if (active) setIsLoading(false);
       }
     };
-    syncLatestProfile();
-  }, [isAuthenticated, backendUrl]);
 
-  const value = {
+    hydrateSession();
+    return () => {
+      active = false;
+    };
+  }, [backendUrl]);
+
+  const value: AuthContextType = {
     isAuthenticated,
     user,
-    token,
     login,
     logout,
     isLoading,
-    isLoggingOut,
     error,
   };
 
-  return (
-    <>
-      <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-    </>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export { AuthContext, AuthProvider };

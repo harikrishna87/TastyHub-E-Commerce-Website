@@ -168,20 +168,13 @@ const DeliveryAuth: React.FC = () => {
   useEffect(() => {
     const fetchLastLogin = async () => {
       try {
-        const rememberToken = localStorage.getItem('remember_token') || sessionStorage.getItem('remember_token');
         const response = await axios.get(`${backendUrl}/api/auth/last-login`, {
-          headers: rememberToken ? { 'X-Remember-Token': rememberToken } : undefined,
           withCredentials: true
         });
         if (response.data.success && response.data.user.role === 'delivery_executive') {
           setCachedSession({
             user: response.data.user
           });
-        } else {
-          if (rememberToken && response.data.success === false) {
-            localStorage.removeItem('remember_token');
-            sessionStorage.removeItem('remember_token');
-          }
         }
       } catch (err) {
         console.error('Failed to fetch last login from backend:', err);
@@ -212,7 +205,7 @@ const DeliveryAuth: React.FC = () => {
         const res = await axios.post(`${backendUrl}/api/delivery/login`, { email, password, rememberMe }, { withCredentials: true });
         
         if (res.data.success) {
-          const { user, token } = res.data;
+          const { user } = res.data;
           
           if (user.deliveryStatus === 'Pending') {
             message.warning('Login approved! However, your executive profile is waiting for administrator authorization to accept deliveries.');
@@ -221,7 +214,7 @@ const DeliveryAuth: React.FC = () => {
           }
 
           if (authContext?.login) {
-            authContext.login(user, token || '', res.data.rememberToken, rememberMe);
+            authContext.login(user);
           }
           
           navigate('/delivery/home');
@@ -305,35 +298,24 @@ const DeliveryAuth: React.FC = () => {
             onClick={async () => {
               try {
                 setLoading(true);
-                const rememberToken = localStorage.getItem('remember_token') || sessionStorage.getItem('remember_token');
-                const response = await axios.post(`${backendUrl}/api/auth/continue-login`, 
-                  { rememberToken }, 
-                  {
-                    headers: rememberToken ? { 'X-Remember-Token': rememberToken } : undefined,
-                    withCredentials: true
-                  }
-                );
+                const response = await axios.post(`${backendUrl}/api/auth/continue-login`, {}, { withCredentials: true });
                 if (response.data.success) {
-                  const { user, token } = response.data;
+                  const { user } = response.data;
                   if (user.deliveryStatus === 'Pending') {
                     message.warning('Login approved! However, your executive profile is waiting for administrator authorization to accept deliveries.');
                   } else {
                     message.success(`Welcome back, Partner ${user.name}!`);
                   }
                   if (authContext?.login) {
-                    authContext.login(user, token || '', response.data.rememberToken, true);
+                    authContext.login(user);
                   }
                   navigate('/delivery/home');
                 } else {
                   message.error(response.data.message || 'Could not restore session');
-                  localStorage.removeItem('remember_token');
-                  sessionStorage.removeItem('remember_token');
                   setCachedSession(null);
                 }
               } catch (err: any) {
                 message.error(err.response?.data?.message || 'Server error during auto-login');
-                localStorage.removeItem('remember_token');
-                sessionStorage.removeItem('remember_token');
                 setCachedSession(null);
               } finally {
                 setLoading(false);

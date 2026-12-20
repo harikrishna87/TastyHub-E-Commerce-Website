@@ -171,10 +171,9 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
   const [togglingWishlist, setTogglingWishlist] = useState<{ [key: string]: boolean }>({});
 
   const fetchCartItems = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const res = await axios.get(`${backendUrl}/api/cart/get_cart_items`, {
-        headers: { Authorization: `Bearer ${auth.token}` },
         withCredentials: true
       });
       if (res.data && res.data.Cart_Items) {
@@ -186,10 +185,9 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
   };
 
   const fetchWishlist = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const res = await axios.get(`${backendUrl}/api/favorites/get_favorite_items`, {
-        headers: { Authorization: `Bearer ${auth.token}` },
         withCredentials: true
       });
       if (res.data && res.data.success) {
@@ -209,13 +207,9 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
     const existingItem = cartItems.find(item => item.name.toLowerCase() === productName.toLowerCase());
     if (!existingItem) return;
 
-    const token = localStorage.getItem('token') || auth?.token;
     const headers: any = {
       'Content-Type': 'application/json'
     };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
 
     if (newQty <= 0) {
       setCartItems(prev => prev.filter(item => item.name.toLowerCase() !== productName.toLowerCase()));
@@ -261,13 +255,9 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
 
     const title = product.name || product.title || 'Unnamed Product';
     const existingFav = wishlistItems.find(item => item.name.toLowerCase() === title.toLowerCase());
-    const token = localStorage.getItem('token') || auth?.token;
     const headers: any = {
       'Content-Type': 'application/json'
     };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
 
     setTogglingWishlist(prev => ({ ...prev, [product._id]: true }));
 
@@ -306,14 +296,14 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
   };
 
   React.useEffect(() => {
-    if (auth?.isAuthenticated && auth?.token) {
+    if (auth?.isAuthenticated) {
       fetchCartItems();
       fetchWishlist();
     } else {
       setCartItems([]);
       setWishlistItems([]);
     }
-  }, [auth?.isAuthenticated, auth?.token]);
+  }, [auth?.isAuthenticated]);
 
   React.useEffect(() => {
     const handleCartUpdate = () => {
@@ -323,7 +313,7 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
     return () => {
       window.removeEventListener('cartUpdated', handleCartUpdate);
     };
-  }, [auth?.token]);
+  }, [auth?.isAuthenticated]);
 
   const [showProductModal, setShowProductModal] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -364,7 +354,6 @@ const ProductSelection: React.FC<ProductSelectionProps> = ({
         withCredentials: true,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': auth?.token ? `Bearer ${auth.token}` : ''
         }
       });
 

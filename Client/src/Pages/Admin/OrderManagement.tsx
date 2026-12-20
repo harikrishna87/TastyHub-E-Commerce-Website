@@ -46,7 +46,7 @@ const OrderManagement: React.FC = () => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
   const fetchOrders = useCallback(async () => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
@@ -55,9 +55,6 @@ const OrderManagement: React.FC = () => {
       setLoading(true);
       
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-        },
         withCredentials: true,
       };
 
@@ -72,7 +69,7 @@ const OrderManagement: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
 
   useEffect(() => {
@@ -80,7 +77,7 @@ const OrderManagement: React.FC = () => {
   }, [fetchOrders]);
 
   const handleStatusChange = async (orderId: string, newStatus: OrderDeliveryStatus) => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       toast.current?.show({
         severity: 'error',
         summary: 'Authentication Error',
@@ -94,7 +91,6 @@ const OrderManagement: React.FC = () => {
 
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json',
         },
         withCredentials: true,
@@ -139,12 +135,11 @@ const OrderManagement: React.FC = () => {
   };
 
   const handleInitiateRefund = async (orderId: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       setRefundLoading(true);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json',
         },
         withCredentials: true,
@@ -176,12 +171,11 @@ const OrderManagement: React.FC = () => {
   };
 
   const handleRetryOrder = async (orderId: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       setRetryLoading(true);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json',
         },
         withCredentials: true,

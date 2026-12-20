@@ -96,29 +96,41 @@ export const deliveryLogin = async (req: Request, res: Response): Promise<void> 
     }
 
     if (user.deliveryStatus === 'Pending') {
-
       const token = user.getJwtToken();
-      const rememberToken = await createUserSession(user._id as any, req, res, rememberMe);
+      await createUserSession(user._id as any, req, res, rememberMe);
 
-      res.status(200).json({
-        success: true,
-        approved: false,
-        message: 'Login successful, but waiting for admin approval to perform operations.',
-        token,
-        rememberToken,
-        user: {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          deliveryStatus: user.deliveryStatus,
-        }
-      });
+      const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+      const secure = process.env.NODE_ENV === 'production' || !!isSecure;
+      const cookieOptions: any = {
+        httpOnly: true,
+        secure,
+        sameSite: secure ? 'none' : 'lax',
+      };
+      if (rememberMe) {
+        const cookieExpireDays = Math.min(365, Math.max(1, Number(process.env.COOKIE_EXPIRE) || 7));
+        cookieOptions.expires = new Date(Date.now() + cookieExpireDays * 24 * 60 * 60 * 1000);
+      }
+
+      res
+        .status(200)
+        .cookie('token', token, cookieOptions)
+        .json({
+          success: true,
+          approved: false,
+          message: 'Login successful, but waiting for admin approval to perform operations.',
+          user: {
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            deliveryStatus: user.deliveryStatus,
+          }
+        });
       return;
     }
 
-    const rememberToken = await createUserSession(user._id as any, req, res, rememberMe);
-    sendToken(user, 200, res, rememberMe, rememberToken);
+    await createUserSession(user._id as any, req, res, rememberMe);
+    sendToken(user, 200, res, rememberMe);
   } catch (error: any) {
     res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
   }
@@ -197,20 +209,20 @@ export const acceptOrder = async (req: Request, res: Response): Promise<void> =>
       return;
     }
 
-    const order = await Order.findById(id);
+    const order = await Order.findOneAndUpdate(
+      { _id: id, deliveryStatus: 'Pending', deliveryExecutive: null },
+      { $set: { deliveryExecutive: req.user._id as Types.ObjectId, deliveryStatus: 'Accepted' } },
+      { new: true }
+    );
     if (!order) {
-      res.status(404).json({ success: false, message: 'Order not found' });
-      return;
-    }
-
-    if (order.deliveryStatus !== 'Pending' || order.deliveryExecutive) {
+      const existing = await Order.findById(id);
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'Order not found' });
+        return;
+      }
       res.status(400).json({ success: false, message: 'Order is already accepted or processed.' });
       return;
     }
-
-    order.deliveryExecutive = req.user._id as Types.ObjectId;
-    order.deliveryStatus = 'Accepted'; 
-    await order.save();
 
     const populatedOrder = await Order.findById(order._id).populate('user', 'name email');
 
@@ -303,9 +315,21 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    const validTransitions: Record<string, string[]> = {
+      Accepted: ['Preparing', 'Pickup', 'Out for Delivery', 'Delivered'],
+      Preparing: ['Pickup', 'Out for Delivery', 'Delivered'],
+      Pickup: ['Out for Delivery', 'Delivered'],
+      'Out for Delivery': ['Delivered'],
+      Shipped: ['Out for Delivery', 'Delivered'],
+    };
     const validStatuses = ['Accepted', 'Preparing', 'Pickup', 'Out for Delivery', 'Delivered'];
     if (!validStatuses.includes(status)) {
       res.status(400).json({ success: false, message: `Invalid status: ${status}. Must be one of ${validStatuses.join(', ')}` });
+      return;
+    }
+    const allowedNext = validTransitions[order.deliveryStatus] || [];
+    if (order.deliveryStatus !== status && !allowedNext.includes(status)) {
+      res.status(400).json({ success: false, message: `Cannot transition order from ${order.deliveryStatus} to ${status}` });
       return;
     }
 
@@ -441,7 +465,13 @@ export const adminUpdateDEStatus = async (req: Request, res: Response): Promise<
     res.status(200).json({
       success: true,
       message: `Delivery Partner has been successfully ${status}!`,
-      executive
+      executive: {
+        _id: executive._id,
+        name: executive.name,
+        email: executive.email,
+        role: executive.role,
+        deliveryStatus: executive.deliveryStatus,
+      }
     });
   } catch (error: any) {
     res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Delivery operation failed') });
@@ -564,21 +594,26 @@ export const adminUpdateWithdrawalStatus = async (req: Request, res: Response): 
       return;
     }
 
-    const request = await WithdrawalRequest.findById(id);
+    const request = await WithdrawalRequest.findOneAndUpdate(
+      { _id: id, status: 'Pending' },
+      {
+        $set: {
+          status,
+          adminNotes: typeof adminNotes === 'string' ? adminNotes.trim().slice(0, 500) : '',
+          processedDate: new Date(),
+        },
+      },
+      { new: true }
+    );
     if (!request) {
-      res.status(404).json({ success: false, message: 'Withdrawal request not found' });
+      const existing = await WithdrawalRequest.findById(id);
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'Withdrawal request not found' });
+        return;
+      }
+      res.status(400).json({ success: false, message: `Request has already been processed and is currently: ${existing.status}` });
       return;
     }
-
-    if (request.status !== 'Pending') {
-      res.status(400).json({ success: false, message: `Request has already been processed and is currently: ${request.status}` });
-      return;
-    }
-
-    request.status = status;
-    request.adminNotes = adminNotes || '';
-    request.processedDate = new Date();
-    await request.save();
 
     if (status === 'Rejected') {
       const executive = await User.findById(request.deliveryExecutive);

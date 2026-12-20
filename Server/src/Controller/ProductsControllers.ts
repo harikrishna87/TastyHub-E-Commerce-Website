@@ -2,7 +2,7 @@ import { Request, Response, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 import Product from '../Models/Products';
 import Discount from '../Models/Discount';
-import { getPublicErrorMessage } from '../Utils/security';
+import { getPublicErrorMessage, isSafeImageUrl } from '../Utils/security';
 
 const applyActiveDiscounts = async (productsList: any[]) => {
     try {
@@ -75,6 +75,10 @@ const applyDiscountToSingleProduct = async (product: any) => {
 export const CreateProduct: RequestHandler = async (req: Request, res: Response) => {
     try {
         const { title, description, price, category, image, rating, ingredients, calories, ageRecommendation } = req.body;
+        if (image !== undefined && !isSafeImageUrl(image)) {
+            res.status(400).json({ success: false, message: 'Invalid image URL' });
+            return;
+        }
         const product = new Product({
             title,
             description,
@@ -132,6 +136,10 @@ export const UpdateProduct: RequestHandler = async (req: Request, res: Response)
             if (req.body[field] !== undefined) {
                 updateData[field] = req.body[field];
             }
+        }
+        if (updateData.image !== undefined && !isSafeImageUrl(updateData.image)) {
+            res.status(400).json({ success: false, message: 'Invalid image URL' });
+            return;
         }
         const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
             new: true,

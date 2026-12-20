@@ -92,7 +92,7 @@ const ComboDealsManagement: React.FC = () => {
 
   const handleCreateCombo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     if (!name || selectedProductIds.length === 0 || comboPrice <= 0 || !totalLimit || !endTime) {
       toast.current?.show({
@@ -107,7 +107,6 @@ const ComboDealsManagement: React.FC = () => {
       setSubmitting(true);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true

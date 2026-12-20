@@ -1,4 +1,5 @@
-import admin from 'firebase-admin';
+import { getApps, initializeApp, cert, ServiceAccount } from 'firebase-admin/app';
+import { getMessaging } from 'firebase-admin/messaging';
 
 const serviceAccount = {
   type: process.env.GOOGLE_TYPE,
@@ -14,10 +15,14 @@ const serviceAccount = {
   universe_domain: process.env.GOOGLE_UNIVERSE_DOMAIN,
 };
 
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
+if (!getApps().length) {
+  initializeApp({
+    credential: cert(serviceAccount as ServiceAccount),
   });
 }
+
+const admin = {
+  messaging: () => getMessaging(),
+};
 
 export default admin;

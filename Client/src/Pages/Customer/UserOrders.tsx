@@ -298,7 +298,7 @@ const UserOrders: React.FC = () => {
   }, [isModalVisible, selectedOrder]);
 
   const fetchUserOrders = useCallback(async () => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setError('You are not logged in.');
       setLoading(false);
       return;
@@ -311,9 +311,6 @@ const UserOrders: React.FC = () => {
       const minLoadingTime = new Promise(resolve => setTimeout(resolve, 1000));
       
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-        },
         withCredentials: true,
       };
       
@@ -336,7 +333,7 @@ const UserOrders: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     fetchUserOrders();
@@ -370,9 +367,7 @@ const UserOrders: React.FC = () => {
     
     try {
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth?.token}`,
-          'Content-Type': 'application/json',
+        headers: {          'Content-Type': 'application/json',
         },
         withCredentials: true,
       };
@@ -400,9 +395,7 @@ const UserOrders: React.FC = () => {
     try {
       setRetryLoading(true);
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth?.token}`,
-          'Content-Type': 'application/json',
+        headers: {          'Content-Type': 'application/json',
         },
         withCredentials: true,
       };

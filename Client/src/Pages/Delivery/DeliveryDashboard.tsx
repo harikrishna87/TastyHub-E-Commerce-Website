@@ -459,16 +459,12 @@ const DeliveryDashboard: React.FC = () => {
     const formData = new FormData();
     formData.append('image', file);
 
-    try {
-      const token = authContext?.token || localStorage.getItem('token');
-      const res = await axios.post(
+    try {      const res = await axios.post(
         `${backendUrl}/api/auth/upload-image`,
         formData,
         {
           headers: {
-            'Content-Type': 'multipart/form-data',
-            Authorization: `Bearer ${token}`
-          },
+            'Content-Type': 'multipart/form-data',          },
           withCredentials: true
         }
       );
@@ -482,9 +478,7 @@ const DeliveryDashboard: React.FC = () => {
         if (updatedImage) {
           setProfileImage(updatedImage);
           if (authContext?.user) {
-            authContext.user.image = updatedImage;
-            localStorage.setItem('user', JSON.stringify(authContext.user));
-          }
+            authContext.user.image = updatedImage;          }
         }
         await fetchDashboardData(true);
       }
@@ -507,12 +501,10 @@ const DeliveryDashboard: React.FC = () => {
   const [trackingOrder, setTrackingOrder] = useState<any | null>(null);
   const [trackingVisible, setTrackingVisible] = useState<boolean>(false);
 
-  const fetchWithdrawals = useCallback(async () => {
-    const token = authContext?.token || localStorage.getItem('token');
-    if (!token) return;
+  const fetchWithdrawals = useCallback(async () => {    if (!authContext?.isAuthenticated) return;
     try {
       const res = await axios.get(`${backendUrl}/api/delivery/withdrawals`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
       if (res.data.success) {
@@ -521,16 +513,14 @@ const DeliveryDashboard: React.FC = () => {
     } catch (err) {
       console.error('Failed to fetch withdrawal requests:', err);
     }
-  }, [authContext?.token, backendUrl]);
+  }, [authContext?.isAuthenticated, backendUrl]);
 
-  const fetchDashboardData = useCallback(async (isSilent = false) => {
-    const token = authContext?.token || localStorage.getItem('token');
-    if (!token) return;
+  const fetchDashboardData = useCallback(async (isSilent = false) => {    if (!authContext?.isAuthenticated) return;
     try {
       if (!isSilent) {
         setLoading(true);
       }
-      const headers = { Authorization: `Bearer ${token}` };
+      const headers: Record<string, string> = {};
 
       try {
         const meRes = await axios.get(`${backendUrl}/api/auth/getme`, { headers, withCredentials: true });
@@ -583,7 +573,7 @@ const DeliveryDashboard: React.FC = () => {
         setLoading(false);
       }
     }
-  }, [authContext?.token, backendUrl]);
+  }, [authContext?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     if (activeTab === 'earnings') {
@@ -624,12 +614,10 @@ const DeliveryDashboard: React.FC = () => {
   }, [fetchDashboardData]);
 
   const handleToggleOnline = async (checked: boolean) => {
-    try {
-      const token = authContext?.token || localStorage.getItem('token');
-      const res = await axios.put(
+    try {      const res = await axios.put(
         `${backendUrl}/api/auth/updateprofile`,
         { isAvailable: checked },
-        { headers: { Authorization: `Bearer ${token}` }, withCredentials: true }
+        {  withCredentials: true }
       );
       if (res.data.success) {
         setIsOnline(checked);
@@ -650,12 +638,10 @@ const DeliveryDashboard: React.FC = () => {
 
   const handleAcceptOrder = async (orderId: string) => {
     try {
-      setActionLoading(prev => ({ ...prev, [orderId]: true }));
-      const token = authContext?.token || localStorage.getItem('token');
-      const res = await axios.patch(
+      setActionLoading(prev => ({ ...prev, [orderId]: true }));      const res = await axios.patch(
         `${backendUrl}/api/delivery/orders/${orderId}/accept`,
         {},
-        { headers: { Authorization: `Bearer ${token}` }, withCredentials: true }
+        {  withCredentials: true }
       );
 
       if (res.data.success) {
@@ -706,10 +692,7 @@ const DeliveryDashboard: React.FC = () => {
 
   const executeStatusTransition = async (orderId: string, status: string, confirmCodCollected?: boolean) => {
     try {
-      setActionLoading(prev => ({ ...prev, [orderId]: true }));
-      const token = authContext?.token || localStorage.getItem('token');
-      
-      const payload: any = { status };
+      setActionLoading(prev => ({ ...prev, [orderId]: true }));      const payload: any = { status };
       if (confirmCodCollected) {
         payload.confirmCodCollected = true;
       }
@@ -717,7 +700,7 @@ const DeliveryDashboard: React.FC = () => {
       const res = await axios.patch(
         `${backendUrl}/api/delivery/orders/${orderId}/status`,
         payload,
-        { headers: { Authorization: `Bearer ${token}` }, withCredentials: true }
+        {  withCredentials: true }
       );
 
       if (res.data.success) {
@@ -784,12 +767,10 @@ const DeliveryDashboard: React.FC = () => {
     const combinedDetails = `Accountant Name: ${accountantName.trim()}, A/C No: ${accountNumber.trim()}, IFSC Code: ${ifscCode.trim()}`;
 
     try {
-      setSubmittingWithdrawal(true);
-      const token = authContext?.token || localStorage.getItem('token');
-      const res = await axios.post(
+      setSubmittingWithdrawal(true);      const res = await axios.post(
         `${backendUrl}/api/delivery/withdraw`,
         { amount: amountNum, paymentDetails: combinedDetails },
-        { headers: { Authorization: `Bearer ${token}` }, withCredentials: true }
+        {  withCredentials: true }
       );
 
       if (res.data.success) {

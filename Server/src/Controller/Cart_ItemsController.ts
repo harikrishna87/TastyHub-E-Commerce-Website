@@ -1,7 +1,8 @@
 import Cart, { ICartItem } from "../Models/Cart_Items";
 import Product from "../Models/Products";
 import Discount from "../Models/Discount";
-import { Request, Response, NextFunction } from "express";
+import { Request, Response } from "express";
+import { escapeRegex, isSafeImageUrl } from "../Utils/security";
 
 const Add_Cart_item = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -24,37 +25,38 @@ const Add_Cart_item = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        const escapedName = newItem.name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escapedName = escapeRegex(newItem.name.trim());
         const catalogProduct = await Product.findOne({ title: new RegExp(`^${escapedName}$`, 'i') }).lean();
-        let originalPrice = Number(newItem.original_price);
-        let discountPrice = Number(newItem.discount_price);
-
-        if (catalogProduct) {
-            originalPrice = catalogProduct.price;
-            const activeDiscounts = await Discount.find({ isActive: true }).lean();
-            let maxDiscount = 0;
-            for (const d of activeDiscounts) {
-                const targetVal = String(d?.targetValue || '').toLowerCase();
-                if (d?.targetType === 'product' && targetVal === catalogProduct.title.toLowerCase()) {
-                    maxDiscount = Math.max(maxDiscount, d.discountPercentage || 0);
-                } else if (d?.targetType === 'category' && targetVal === catalogProduct.category.toLowerCase()) {
-                    maxDiscount = Math.max(maxDiscount, d.discountPercentage || 0);
-                }
+        if (!catalogProduct) {
+            res.status(404).json({ success: false, message: "Product not found in catalog" });
+            return;
+        }
+        const originalPrice = catalogProduct.price;
+        const activeDiscounts = await Discount.find({ isActive: true }).lean();
+        let maxDiscount = 0;
+        for (const d of activeDiscounts) {
+            const targetVal = String(d?.targetValue || '').toLowerCase();
+            if (d?.targetType === 'product' && targetVal === catalogProduct.title.toLowerCase()) {
+                maxDiscount = Math.max(maxDiscount, Math.min(100, Math.max(0, d.discountPercentage || 0)));
+            } else if (d?.targetType === 'category' && targetVal === catalogProduct.category.toLowerCase()) {
+                maxDiscount = Math.max(maxDiscount, Math.min(100, Math.max(0, d.discountPercentage || 0)));
             }
-            discountPrice = maxDiscount > 0 ? Number((originalPrice * (1 - maxDiscount / 100)).toFixed(2)) : originalPrice;
-        } else if (!Number.isFinite(originalPrice) || originalPrice <= 0 || !Number.isFinite(discountPrice) || discountPrice <= 0) {
-            res.status(400).json({ success: false, message: "Invalid item price" });
+        }
+        const discountPrice = maxDiscount > 0 ? Number((originalPrice * (1 - maxDiscount / 100)).toFixed(2)) : originalPrice;
+
+        if (!isSafeImageUrl(catalogProduct.image)) {
+            res.status(400).json({ success: false, message: "Invalid product image URL" });
             return;
         }
 
         const sanitizedItem: ICartItem = {
-            name: catalogProduct ? catalogProduct.title : newItem.name.trim().slice(0, 150),
-            image: catalogProduct ? catalogProduct.image : newItem.image.trim().slice(0, 500),
+            name: catalogProduct.title,
+            image: catalogProduct.image,
             original_price: originalPrice,
             discount_price: discountPrice,
             quantity: requestedQty,
-            category: catalogProduct ? catalogProduct.category : newItem.category.trim().slice(0, 80),
-            description: typeof newItem.description === 'string' ? newItem.description.slice(0, 500) : '',
+            category: catalogProduct.category,
+            description: typeof catalogProduct.description === 'string' ? catalogProduct.description.slice(0, 500) : '',
         };
 
         let cart = await Cart.findOne({ user: userId });

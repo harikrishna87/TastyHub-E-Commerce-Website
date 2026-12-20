@@ -19,10 +19,10 @@ import cron from "node-cron"
 import cors from "cors";
 import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
-import passport from 'passport';
 import helmet from "helmet";
 import { apiLimiter } from "./Middleware/RateLimitMiddleware";
 import { metricsMiddleware } from "./Middleware/MetricsMiddleware";
+import { sanitizeRequestBody } from "./Middleware/SanitizeMiddleware";
 import systemStatsRouter from "./Routes/SystemStatsRoutes";
 import adminAnalyticsRouter from "./Routes/AdminAnalyticsRoutes";
 import backupRouter from "./Routes/BackupRoutes";
@@ -48,7 +48,13 @@ const requiredEnv = [
   "CLOUDINARY_API_SECRET",
   "GOOGLE_LOGIN_CLIENT_ID",
   "GOOGLE_LOGIN_CLIENT_SECRET",
-  "GEMINI_API_KEY"
+  "GEMINI_API_KEY",
+  "REQUESTED_WITH_HEADER",
+  "REQUESTED_WITH_VALUE",
+  "CLIENT_HEADER",
+  "CLIENT_HEADER_VALUE",
+  "REQUEST_ID_HEADER",
+  "REMEMBER_TOKEN_HEADER"
 ];
 requiredEnv.forEach((key) => {
   if (!process.env[key]) {
@@ -56,6 +62,13 @@ requiredEnv.forEach((key) => {
     process.exit(1);
   }
 });
+
+if (process.env.JWT_SECRET && process.env.JWT_SECRET.length < 32) {
+  console.warn("⚠️ SECURITY WARNING: JWT_SECRET should be at least 32 characters long.");
+}
+if (!process.env.BACKUP_ENCRYPTION_KEY || process.env.BACKUP_ENCRYPTION_KEY.trim().length < 16) {
+  console.warn("⚠️ SECURITY WARNING: BACKUP_ENCRYPTION_KEY is not configured. Database backups will not be encrypted at rest.");
+}
 
 const app = express();
 
@@ -72,16 +85,6 @@ app.use(helmet({
   referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   crossOriginResourcePolicy: { policy: "cross-origin" },
 }));
-
-
-
-app.use("/api", apiLimiter);
-
-app.use(passport.initialize());
-
-app.use(express.json({ limit: "50kb" }));
-app.use(express.urlencoded({ extended: true, limit: "50kb" }));
-app.use(cookieParser());
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -102,6 +105,21 @@ const developmentOrigins = [
 
 const allowedOrigins = isProduction ? productionOrigins : [...productionOrigins, ...developmentOrigins];
 
+const requestedWithHeaderName = process.env.REQUESTED_WITH_HEADER!.trim();
+const requestedWithExpectedValue = process.env.REQUESTED_WITH_VALUE!.trim();
+const clientHeaderName = process.env.CLIENT_HEADER!.trim();
+const requestIdHeaderName = process.env.REQUEST_ID_HEADER!.trim();
+const rememberTokenHeaderName = process.env.REMEMBER_TOKEN_HEADER!.trim();
+
+const allowedHeaders = [
+  "Content-Type",
+  "Authorization",
+  rememberTokenHeaderName,
+  requestedWithHeaderName,
+  clientHeaderName,
+  requestIdHeaderName,
+];
+
 app.use(cors({
   origin: (origin, callback) => {
 
@@ -118,9 +136,42 @@ app.use(cors({
     }
   },
   credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Remember-Token"],
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders,
+  exposedHeaders: [requestIdHeaderName],
 }));
+
+app.use("/api", apiLimiter);
+
+app.use(express.json({ limit: "50kb" }));
+app.use(express.urlencoded({ extended: true, limit: "50kb" }));
+app.use(sanitizeRequestBody);
+app.use(cookieParser());
+
+// Enforce env-configured custom request header on state-changing browser API requests (CSRF defense-in-depth)
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const reqIdHeader = req.headers[requestIdHeaderName.toLowerCase()];
+  if (typeof reqIdHeader === 'string' && reqIdHeader.length <= 64) {
+    res.setHeader(requestIdHeaderName, reqIdHeader);
+  }
+  const method = req.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    next();
+    return;
+  }
+  const path = req.path || '';
+  if (!path.startsWith('/api/') && !path.startsWith('/razorpay/')) {
+    next();
+    return;
+  }
+  const requestedWith = req.headers[requestedWithHeaderName.toLowerCase()];
+  const origin = req.headers.origin;
+  if (origin && requestedWith !== requestedWithExpectedValue) {
+    res.status(403).json({ success: false, message: 'Missing or invalid request security header' });
+    return;
+  }
+  next();
+});
 
 
 app.get("/", (req: Request, res: Response) => {

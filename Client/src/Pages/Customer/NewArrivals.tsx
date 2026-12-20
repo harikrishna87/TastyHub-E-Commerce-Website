@@ -40,10 +40,10 @@ const NewArrivals = () => {
     const [togglingWishlist, setTogglingWishlist] = useState<{ [key: string]: boolean }>({});
 
     const fetchWishlist = async () => {
-        if (!auth?.token) return;
+        if (!auth?.isAuthenticated) return;
         try {
             const res = await axios.get(`${backendUrl}/api/favorites/get_favorite_items`, {
-                headers: { Authorization: `Bearer ${auth.token}` },
+                
                 withCredentials: true
             });
             if (res.data && res.data.success) {
@@ -62,13 +62,10 @@ const NewArrivals = () => {
 
         const title = product.name || product.title || 'Unnamed Product';
         const existingFav = wishlistItems.find(item => item.name.toLowerCase() === title.toLowerCase());
-        const token = localStorage.getItem('token') || auth?.token;
         const headers: any = {
             'Content-Type': 'application/json'
         };
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
+        
 
         setTogglingWishlist(prev => ({ ...prev, [product._id]: true }));
 
@@ -107,12 +104,12 @@ const NewArrivals = () => {
     };
 
     useEffect(() => {
-        if (auth?.isAuthenticated && auth?.token) {
+        if (auth?.isAuthenticated) {
             fetchWishlist();
         } else {
             setWishlistItems([]);
         }
-    }, [auth?.isAuthenticated, auth?.token]);
+    }, [auth?.isAuthenticated]);
 
     const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -172,7 +169,6 @@ const NewArrivals = () => {
                 withCredentials: true,
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': auth?.token ? `Bearer ${auth.token}` : ''
                 }
             });
 

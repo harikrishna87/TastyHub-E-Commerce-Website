@@ -316,10 +316,10 @@ const Store: React.FC = () => {
     const [togglingWishlist, setTogglingWishlist] = useState<{ [key: string]: boolean }>({});
 
     const fetchCartItems = async () => {
-        if (!auth?.token) return;
+        if (!auth?.isAuthenticated) return;
         try {
             const res = await axios.get(`${backendUrl}/api/cart/get_cart_items`, {
-                headers: { Authorization: `Bearer ${auth.token}` },
+                
                 withCredentials: true
             });
             if (res.data && res.data.Cart_Items) {
@@ -331,10 +331,10 @@ const Store: React.FC = () => {
     };
 
     const fetchWishlist = async () => {
-        if (!auth?.token) return;
+        if (!auth?.isAuthenticated) return;
         try {
             const res = await axios.get(`${backendUrl}/api/favorites/get_favorite_items`, {
-                headers: { Authorization: `Bearer ${auth.token}` },
+                
                 withCredentials: true
             });
             if (res.data && res.data.success) {
@@ -352,15 +352,10 @@ const Store: React.FC = () => {
         }
 
         const existingItem = cartItems.find(item => item.name.toLowerCase() === productTitle.toLowerCase());
-        if (!existingItem) return;
-
-        const token = localStorage.getItem('token') || auth?.token;
-        const headers: any = {
+        if (!existingItem) return;        const headers: any = {
             'Content-Type': 'application/json'
         };
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
+        
 
         if (newQty <= 0) {
             setCartItems(prev => prev.filter(item => item.name.toLowerCase() !== productTitle.toLowerCase()));
@@ -405,14 +400,10 @@ const Store: React.FC = () => {
         }
 
         const title = product.title;
-        const existingFav = wishlistItems.find(item => item.name.toLowerCase() === title.toLowerCase());
-        const token = localStorage.getItem('token') || auth?.token;
-        const headers: any = {
+        const existingFav = wishlistItems.find(item => item.name.toLowerCase() === title.toLowerCase());        const headers: any = {
             'Content-Type': 'application/json'
         };
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
+        
 
         setTogglingWishlist(prev => ({ ...prev, [product._id]: true }));
 
@@ -451,14 +442,14 @@ const Store: React.FC = () => {
     };
 
     useEffect(() => {
-        if (auth?.isAuthenticated && auth?.token) {
+        if (auth?.isAuthenticated) {
             fetchCartItems();
             fetchWishlist();
         } else {
             setCartItems([]);
             setWishlistItems([]);
         }
-    }, [auth?.isAuthenticated, auth?.token]);
+    }, [auth?.isAuthenticated]);
 
     useEffect(() => {
         const handleCartUpdate = () => {
@@ -468,7 +459,7 @@ const Store: React.FC = () => {
         return () => {
             window.removeEventListener('cartUpdated', handleCartUpdate);
         };
-    }, [auth?.token]);
+    }, [auth?.isAuthenticated]);
 
     const messageApi = {
         success: (opts: any) => (window as any).showToast?.('success', 'Success', typeof opts === 'string' ? opts : opts.content || ''),
@@ -505,11 +496,7 @@ const Store: React.FC = () => {
         }
 
         try {
-            setClaimingCombo(prev => ({ ...prev, [comboId]: true }));
-            const token = auth?.token || localStorage.getItem('token');
-            const headers = {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
+            setClaimingCombo(prev => ({ ...prev, [comboId]: true }));            const headers = {                'Content-Type': 'application/json'
             };
 
             await axios.delete(`${backendUrl}/api/cart/clear_cart`, {
@@ -677,17 +664,11 @@ const Store: React.FC = () => {
                 quantity: 1,
                 original_price: product.price,
                 discount_price: product.discountPrice ?? product.price
-            };
-
-            const token = localStorage.getItem('token') || auth?.token;
-
-            const headers: any = {
+            };            const headers: any = {
                 'Content-Type': 'application/json'
             };
 
-            if (token) {
-                headers['Authorization'] = `Bearer ${token}`;
-            }
+            
 
             const response = await axios.post(`${backendUrl}/api/cart/add_item`, cartItem, {
                 withCredentials: true,

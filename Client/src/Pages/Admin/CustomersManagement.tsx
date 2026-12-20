@@ -76,14 +76,14 @@ const CustomersManagement: React.FC = () => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
   const fetchCustomers = useCallback(async () => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
     try {
       setLoading(true);
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       };
       const res = await axios.get(`${backendUrl}/api/auth/customers`, config);
@@ -101,13 +101,13 @@ const CustomersManagement: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   const fetchAllOrders = useCallback(async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       };
       const res = await axios.get(`${backendUrl}/api/orders`, config);
@@ -117,7 +117,7 @@ const CustomersManagement: React.FC = () => {
     } catch (err) {
       console.error('Failed to load orders for aggregation:', err);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     fetchCustomers();
@@ -132,7 +132,7 @@ const CustomersManagement: React.FC = () => {
     }
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth?.token}` },
+        
         withCredentials: true,
       };
       const res = await axios.patch(`${backendUrl}/api/auth/users/${customer._id}/toggle-status`, {}, config);

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import axios from 'axios';
 import { AuthContext } from '../../context/AuthContext';
+import { getJsonSecurityHeaders } from '../../utils/securityHeaders';
 
 import { Button } from 'primereact/button';
 import { Checkbox } from 'primereact/checkbox';
@@ -158,20 +159,13 @@ const UserAuth: React.FC = () => {
   useEffect(() => {
     const fetchLastLogin = async () => {
       try {
-        const rememberToken = localStorage.getItem('remember_token') || sessionStorage.getItem('remember_token');
         const response = await axios.get(`${backendUrl}/api/auth/last-login`, {
-          headers: rememberToken ? { 'X-Remember-Token': rememberToken } : undefined,
           withCredentials: true
         });
         if (response.data.success && response.data.user.role === 'user') {
           setCachedSession({
             user: response.data.user
           });
-        } else {
-          if (rememberToken && response.data.success === false) {
-            localStorage.removeItem('remember_token');
-            sessionStorage.removeItem('remember_token');
-          }
         }
       } catch (err) {
         console.error('Failed to fetch last login from backend:', err);
@@ -196,6 +190,7 @@ const UserAuth: React.FC = () => {
   const [forgotPasswordStep, setForgotPasswordStep] = useState<number>(0);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState<string>('');
   const [resetOtpValues, setResetOtpValues] = useState<string[]>(['', '', '', '', '', '']);
+  const [passwordResetToken, setPasswordResetToken] = useState<string>('');
   const resetOtpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
@@ -228,10 +223,25 @@ const UserAuth: React.FC = () => {
     return null;
   }
 
+  const oauthStateRef = useRef<string>('');
+  const getOrCreateOAuthState = () => {
+    const bytes = new Uint8Array(24);
+    window.crypto.getRandomValues(bytes);
+    const state = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem('google_oauth_state', state);
+    oauthStateRef.current = state;
+    return state;
+  };
+  if (!oauthStateRef.current) {
+    const existing = sessionStorage.getItem('google_oauth_state');
+    oauthStateRef.current = existing || getOrCreateOAuthState();
+  }
+
   const googleLogin = useGoogleLogin({
     flow: 'auth-code',
     ux_mode: 'redirect',
     redirect_uri: `${window.location.origin}/auth/callback`,
+    state: oauthStateRef.current,
     onError: () => {
       toastRef.current?.show({ severity: 'error', summary: 'Authentication Failed', detail: 'Google login failed. Please try again.' });
     },
@@ -341,7 +351,7 @@ const UserAuth: React.FC = () => {
             return;
           }
 
-          auth.login(user, response.data.token, response.data.rememberToken, rememberMe);
+          auth.login(user);
           toastRef.current?.show({ severity: 'success', summary: 'Success', detail: `Welcome back ${user.name}!` });
           
           if (user.role === 'delivery_executive') {
@@ -388,7 +398,7 @@ const UserAuth: React.FC = () => {
 
       if (response.data.success) {
         const user = response.data.user;
-        auth.login(user, response.data.token, response.data.rememberToken);
+        auth.login(user);
         toastRef.current?.show({ severity: 'success', summary: 'Success', detail: 'Logged in as Guest Customer!' });
         navigate('/user/home');
       }
@@ -418,7 +428,7 @@ const UserAuth: React.FC = () => {
       );
 
       if (response.data.success) {
-        auth.login(response.data.user, response.data.token, response.data.rememberToken);
+        auth.login(response.data.user);
         toastRef.current?.show({ severity: 'success', summary: 'Verified', detail: 'Email verified successfully! Welcome to TastyHub!' });
         setShowOTPVerification(false);
         setOtpValues(['', '', '', '', '', '']);
@@ -461,7 +471,7 @@ const UserAuth: React.FC = () => {
       const response = await fetch(`${backendUrl}/api/auth/forgot-password`, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getJsonSecurityHeaders(true),
         body: JSON.stringify({ email: forgotPasswordEmail }),
       });
 
@@ -494,13 +504,16 @@ const UserAuth: React.FC = () => {
       const response = await fetch(`${backendUrl}/api/auth/verify-reset-otp`, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getJsonSecurityHeaders(true),
         body: JSON.stringify({ email: forgotPasswordEmail, otp }),
       });
 
       const data = await response.json();
 
       if (data.success) {
+        if (data.resetToken) {
+          setPasswordResetToken(data.resetToken);
+        }
         setForgotPasswordStep(2);
         toastRef.current?.show({ severity: 'success', summary: 'OTP Verified', detail: 'OTP verified. Enter your new secure password.' });
       } else {
@@ -520,7 +533,7 @@ const UserAuth: React.FC = () => {
       const response = await fetch(`${backendUrl}/api/auth/resend-reset-otp`, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getJsonSecurityHeaders(true),
         body: JSON.stringify({ email: forgotPasswordEmail }),
       });
 
@@ -556,8 +569,8 @@ const UserAuth: React.FC = () => {
       const response = await fetch(`${backendUrl}/api/auth/reset-password`, {
         method: 'PUT',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotPasswordEmail, newPassword }),
+        headers: getJsonSecurityHeaders(true),
+        body: JSON.stringify({ email: forgotPasswordEmail, newPassword, resetToken: passwordResetToken }),
       });
 
       const data = await response.json();
@@ -566,6 +579,7 @@ const UserAuth: React.FC = () => {
         toastRef.current?.show({ severity: 'success', summary: 'Completed', detail: 'Password reset successfully. Please login.' });
         setShowForgotPassword(false);
         setForgotPasswordStep(0);
+        setPasswordResetToken('');
         setMode('login');
       } else {
         toastRef.current?.show({ severity: 'error', summary: 'Failed', detail: data.message || 'Failed to reset password.' });
@@ -625,16 +639,9 @@ const UserAuth: React.FC = () => {
             onClick={async () => {
               try {
                 setLoading(true);
-                const rememberToken = localStorage.getItem('remember_token') || sessionStorage.getItem('remember_token');
-                const response = await axios.post(`${backendUrl}/api/auth/continue-login`, 
-                  { rememberToken }, 
-                  {
-                    headers: rememberToken ? { 'X-Remember-Token': rememberToken } : undefined,
-                    withCredentials: true
-                  }
-                );
+                const response = await axios.post(`${backendUrl}/api/auth/continue-login`, {}, { withCredentials: true });
                 if (response.data.success) {
-                  auth.login(response.data.user, response.data.token, response.data.rememberToken);
+                  auth.login(response.data.user);
                   toastRef.current?.show({ severity: 'success', summary: 'Success', detail: `Welcome back ${response.data.user.name}!` });
                   if (response.data.user.role === 'delivery_executive') {
                     navigate('/delivery/home');
@@ -645,14 +652,10 @@ const UserAuth: React.FC = () => {
                   }
                 } else {
                   toastRef.current?.show({ severity: 'error', summary: 'Login Failed', detail: response.data.message || 'Could not restore session' });
-                  localStorage.removeItem('remember_token');
-                  sessionStorage.removeItem('remember_token');
                   setCachedSession(null);
                 }
               } catch (err: any) {
                 toastRef.current?.show({ severity: 'error', summary: 'Login Error', detail: err.response?.data?.message || 'Server error during auto-login' });
-                localStorage.removeItem('remember_token');
-                sessionStorage.removeItem('remember_token');
                 setCachedSession(null);
               } finally {
                 setLoading(false);
@@ -806,7 +809,10 @@ const UserAuth: React.FC = () => {
 
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
               <Button
-                onClick={() => googleLogin()}
+                onClick={() => {
+                  sessionStorage.setItem('google_oauth_state', oauthStateRef.current);
+                  googleLogin();
+                }}
                 outlined
                 className="p-button-secondary"
                 style={{

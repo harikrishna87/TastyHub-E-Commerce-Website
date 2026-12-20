@@ -56,3 +56,24 @@ jobs:
       - name: Compile TypeScript Backend
         run: npm run build
         working-directory: ./Server
+
+  security-audit:
+    name: Security Dependency Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Audit Server dependencies (high/critical)
+        run: npm audit --audit-level=high
+        working-directory: ./Server
+
+      - name: Audit Client dependencies (high/critical)
+        run: npm audit --audit-level=high
+        working-directory: ./Client

@@ -58,10 +58,10 @@ export default function DealsDiscounts() {
   const [togglingWishlist, setTogglingWishlist] = useState<{ [key: string]: boolean }>({});
 
   const fetchWishlist = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const res = await axios.get(`${backendUrl}/api/favorites/get_favorite_items`, {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true
       });
       if (res.data && res.data.success) {
@@ -80,13 +80,10 @@ export default function DealsDiscounts() {
 
     const title = product.title || product.name || 'Unnamed Product';
     const existingFav = wishlistItems.find(item => item.name.toLowerCase() === title.toLowerCase());
-    const token = localStorage.getItem('token') || auth?.token;
     const headers: any = {
       'Content-Type': 'application/json'
     };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
+    
 
     setTogglingWishlist(prev => ({ ...prev, [product._id]: true }));
 
@@ -140,12 +137,12 @@ export default function DealsDiscounts() {
   };
 
   useEffect(() => {
-    if (auth?.isAuthenticated && auth?.token) {
+    if (auth?.isAuthenticated) {
       fetchWishlist();
     } else {
       setWishlistItems([]);
     }
-  }, [auth?.isAuthenticated, auth?.token]);
+  }, [auth?.isAuthenticated]);
 
   const fetchData = async () => {
     try {
@@ -211,15 +208,11 @@ export default function DealsDiscounts() {
         original_price: product.price,
         discount_price: product.discountPrice ?? product.price
       };
-
-      const token = localStorage.getItem('token') || auth?.token;
       const headers: any = {
         'Content-Type': 'application/json'
       };
 
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
+      
 
       const response = await axios.post(`${backendUrl}/api/cart/add_item`, cartItem, {
         withCredentials: true,

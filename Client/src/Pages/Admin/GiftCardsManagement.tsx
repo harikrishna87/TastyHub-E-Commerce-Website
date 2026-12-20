@@ -43,12 +43,9 @@ const GiftCardsManagement: React.FC = () => {
   const [amount, setAmount] = useState<number>(0);
 
   const fetchGiftCards = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`
-        },
         withCredentials: true
       };
       const response = await axios.get(`${backendUrl}/api/promo/giftcards/all`, config);
@@ -67,11 +64,11 @@ const GiftCardsManagement: React.FC = () => {
       setLoading(false);
     };
     init();
-  }, [auth?.token]);
+  }, [auth?.isAuthenticated]);
 
   const handleGenerateGiftCard = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     if (amount <= 0) {
       toast.current?.show({
@@ -86,7 +83,6 @@ const GiftCardsManagement: React.FC = () => {
       setSubmitting(true);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true
@@ -129,12 +125,11 @@ const GiftCardsManagement: React.FC = () => {
   };
 
   const handleAdminRedeem = async (code: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       setRedeemingCode(code);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true

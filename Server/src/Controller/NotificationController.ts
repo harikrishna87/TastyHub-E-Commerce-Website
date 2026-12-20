@@ -16,8 +16,8 @@ const createNotification = async (req: Request, res: Response) => {
     const currentUserId = req.user?.id || req.user?._id?.toString();
     const currentUserRole = req.user?.role;
 
-    if (!isNonEmptyString(userId) || !isNonEmptyString(title) || !isNonEmptyString(body)) {
-      res.status(400).json({ success: false, message: 'Missing required notification fields' });
+    if (!isNonEmptyString(userId) || !Types.ObjectId.isValid(userId) || !isNonEmptyString(title) || !isNonEmptyString(body)) {
+      res.status(400).json({ success: false, message: 'Missing or invalid notification fields' });
       return;
     }
 
@@ -26,7 +26,19 @@ const createNotification = async (req: Request, res: Response) => {
       return;
     }
 
-    const notification = await Notification.create({ user: userId, title, body, type });
+    const allowedTypes = new Set(['general', 'order_status', 'deals', 'system']);
+    const safeType = typeof type === 'string' && allowedTypes.has(type) ? type : 'general';
+    if (safeType === 'order_status' && currentUserRole !== 'admin') {
+      res.status(403).json({ success: false, message: 'Only administrators can create order status notifications' });
+      return;
+    }
+
+    const notification = await Notification.create({
+      user: userId,
+      title: title.trim().slice(0, 120),
+      body: body.trim().slice(0, 500),
+      type: safeType,
+    });
     res.status(201).json({ success: true, notification });
   } catch {
     res.status(500).json({ success: false, message: "Unable to Create the Notification" });

@@ -20,10 +20,10 @@ const InquiriesManagement: React.FC = () => {
   const itemsPerPage = 5;
 
   const fetchInquiries = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       };
       const res = await axios.get(`${backendUrl}/api/inquiries`, config);
@@ -39,7 +39,7 @@ const InquiriesManagement: React.FC = () => {
 
   useEffect(() => {
     fetchInquiries();
-  }, [auth?.token]);
+  }, [auth?.isAuthenticated]);
 
   const handleSendReply = async (id: string) => {
     const msg = replies[id];
@@ -48,7 +48,7 @@ const InquiriesManagement: React.FC = () => {
     setReplyingId(id);
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth?.token}` },
+        
         withCredentials: true,
       };
       const res = await axios.post(

@@ -4,13 +4,14 @@ import Discount from '../Models/Discount';
 import ComboDeal from '../Models/ComboDeal';
 import GiftCard from '../Models/GiftCard';
 import User from '../Models/Users';
+import Order from '../Models/Orders';
 import Product from '../Models/Products';
 import Transaction from '../Models/Transaction';
 import EmailService from '../Utils/EmailService';
 import { Types } from 'mongoose';
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
-import { getPublicErrorMessage, isNonEmptyString, isValidEmail } from '../Utils/security';
+import { getPublicErrorMessage, isNonEmptyString, isValidEmail, logSecurityEvent } from '../Utils/security';
 
 const razorpayInstance = new Razorpay({
   key_id: process.env.RAZORPAY_API_KEY!,
@@ -41,12 +42,18 @@ export const adminCreateCoupon = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    const parsedMinOrder = minOrderAmount !== undefined ? Number(minOrderAmount) : 0;
+    if (!Number.isFinite(parsedMinOrder) || parsedMinOrder < 0) {
+      res.status(400).json({ success: false, message: 'Minimum order amount must be a non-negative number' });
+      return;
+    }
+
     const coupon = await Coupon.create({
       code: code.toUpperCase(),
       discountType,
       discountValue,
-      minOrderAmount: minOrderAmount || 0,
-      isAnnouncement: isAnnouncement !== undefined ? isAnnouncement : true,
+      minOrderAmount: parsedMinOrder,
+      isAnnouncement: isAnnouncement !== undefined ? Boolean(isAnnouncement) : true,
       expiryDate: new Date(expiryDate),
       isActive: true
     });
@@ -130,16 +137,22 @@ export const adminCreateDiscount = async (req: Request, res: Response): Promise<
 
     const { name, targetType, targetValue, discountPercentage } = req.body;
 
-    if (!name || !targetType || !targetValue || discountPercentage === undefined) {
-      res.status(400).json({ success: false, message: 'Please provide all required fields' });
+    if (!isNonEmptyString(name) || !['product', 'category'].includes(targetType) || !isNonEmptyString(targetValue) || discountPercentage === undefined) {
+      res.status(400).json({ success: false, message: 'Please provide all required valid fields' });
+      return;
+    }
+
+    const parsedDiscount = Number(discountPercentage);
+    if (!Number.isFinite(parsedDiscount) || parsedDiscount <= 0 || parsedDiscount > 100) {
+      res.status(400).json({ success: false, message: 'Discount percentage must be between 0 and 100' });
       return;
     }
 
     const discount = await Discount.create({
-      name,
+      name: name.trim(),
       targetType,
-      targetValue,
-      discountPercentage,
+      targetValue: targetValue.trim(),
+      discountPercentage: parsedDiscount,
       isActive: true
     });
 
@@ -162,8 +175,17 @@ export const adminCreateComboDeal = async (req: Request, res: Response): Promise
 
     const { name, products, comboPrice, totalLimit, endTime } = req.body;
 
-    if (!name || !products || products.length === 0 || comboPrice === undefined || !totalLimit || !endTime) {
-      res.status(400).json({ success: false, message: 'Please provide all required fields' });
+    const parsedComboPrice = Number(comboPrice);
+    const parsedTotalLimit = Math.floor(Number(totalLimit));
+    if (
+      !isNonEmptyString(name) ||
+      !Array.isArray(products) ||
+      products.length === 0 ||
+      !Number.isFinite(parsedComboPrice) || parsedComboPrice < 0 ||
+      !Number.isFinite(parsedTotalLimit) || parsedTotalLimit < 1 ||
+      !endTime
+    ) {
+      res.status(400).json({ success: false, message: 'Please provide all required valid fields' });
       return;
     }
 
@@ -180,10 +202,10 @@ export const adminCreateComboDeal = async (req: Request, res: Response): Promise
     }
 
     const comboDeal = await ComboDeal.create({
-      name,
+      name: name.trim(),
       products,
-      comboPrice,
-      totalLimit,
+      comboPrice: parsedComboPrice,
+      totalLimit: parsedTotalLimit,
       endTime: new Date(endTime),
       isActive: true
     });
@@ -286,9 +308,13 @@ export const purchaseGiftCard = async (req: Request, res: Response): Promise<voi
       }
 
       cleanPaymentId = paymentId.trim();
-      const existingGiftCard = await GiftCard.findOne({ paymentId: cleanPaymentId });
-      if (existingGiftCard) {
-        res.status(400).json({ success: false, message: 'This payment ID has already been used for another gift card' });
+      const [existingGiftCard, existingOrder] = await Promise.all([
+        GiftCard.findOne({ paymentId: cleanPaymentId }),
+        Order.findOne({ paymentId: cleanPaymentId }),
+      ]);
+      if (existingGiftCard || existingOrder) {
+        logSecurityEvent('PAYMENT_REPLAY_ATTEMPT', { userId: String(userId), endpoint: 'purchaseGiftCard' });
+        res.status(400).json({ success: false, message: 'This payment ID has already been used' });
         return;
       }
 
@@ -303,7 +329,8 @@ export const purchaseGiftCard = async (req: Request, res: Response): Promise<voi
           return;
         }
         const expectedPaise = Math.round(value * 100);
-        if (Math.abs(Number(paymentDetails.amount) - expectedPaise) > 100) {
+        if (Math.abs(Number(paymentDetails.amount) - expectedPaise) > 1) {
+          logSecurityEvent('PAYMENT_AMOUNT_MISMATCH', { userId: String(userId), expectedPaise, paidPaise: Number(paymentDetails.amount) });
           res.status(400).json({ success: false, message: 'Payment amount does not match gift card value' });
           return;
         }
@@ -362,39 +389,52 @@ export const redeemGiftCard = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const giftCard = await GiftCard.findOne({ code: code.trim().toUpperCase() });
+    const cleanCode = code.trim().toUpperCase();
+    const now = new Date();
+    const giftCard = await GiftCard.findOneAndUpdate(
+      {
+        code: cleanCode,
+        isActive: true,
+        balance: { $gt: 0 },
+        $or: [{ expiryDate: { $exists: false } }, { expiryDate: null }, { expiryDate: { $gt: now } }],
+      },
+      {
+        $set: {
+          balance: 0,
+          isActive: false,
+          owner: new Types.ObjectId(userId.toString()),
+          redeemedToWallet: true,
+        },
+      },
+      { new: false }
+    );
 
     if (!giftCard) {
-      res.status(404).json({ success: false, message: 'Gift Card not found' });
-      return;
-    }
-
-    if (!giftCard.isActive || giftCard.balance <= 0) {
+      const existing = await GiftCard.findOne({ code: cleanCode });
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'Gift Card not found' });
+        return;
+      }
+      if (existing.expiryDate && now > existing.expiryDate) {
+        res.status(400).json({ success: false, message: 'This Gift Card has expired' });
+        return;
+      }
       res.status(400).json({ success: false, message: 'This Gift Card is inactive or has zero balance' });
       return;
     }
 
-    if (giftCard.expiryDate && new Date() > giftCard.expiryDate) {
-      res.status(400).json({ success: false, message: 'This Gift Card has expired' });
-      return;
-    }
-
-    const user = await User.findById(userId);
+    const giftAmount = giftCard.balance;
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $inc: { walletBalance: giftAmount } },
+      { new: true }
+    );
     if (!user) {
+      // Revert gift card claim if user missing
+      await GiftCard.updateOne({ _id: giftCard._id }, { $set: { balance: giftAmount, isActive: true, redeemedToWallet: false, owner: giftCard.owner } });
       res.status(404).json({ success: false, message: 'User not found' });
       return;
     }
-
-    const giftAmount = giftCard.balance;
-
-    user.walletBalance = (user.walletBalance || 0) + giftAmount;
-    await user.save();
-
-    giftCard.balance = 0;
-    giftCard.isActive = false;
-    giftCard.owner = new Types.ObjectId(userId.toString());
-    giftCard.redeemedToWallet = true;
-    await giftCard.save();
 
     await Transaction.create({
       user: userId,
@@ -467,7 +507,8 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
       return;
     }
 
-    const giftCard = await GiftCard.findOne({ code: code.trim().toUpperCase() });
+    const cleanCode = code.trim().toUpperCase();
+    const giftCard = await GiftCard.findOne({ code: cleanCode });
 
     if (!giftCard) {
       res.status(404).json({ success: false, message: 'Gift Card not found' });
@@ -479,7 +520,8 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
       return;
     }
 
-    if (giftCard.expiryDate && new Date() > giftCard.expiryDate) {
+    const now = new Date();
+    if (giftCard.expiryDate && now > giftCard.expiryDate) {
       res.status(400).json({ success: false, message: 'This Gift Card has expired' });
       return;
     }
@@ -496,7 +538,6 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
         return;
       }
     } else {
-
       recipientUser = await User.findById(giftCard.owner);
       if (!recipientUser) {
         res.status(404).json({ success: false, message: 'Owner user not found' });
@@ -504,30 +545,43 @@ export const adminRedeemGiftCard = async (req: Request, res: Response): Promise<
       }
     }
 
-    const giftAmount = giftCard.balance;
+    const claimed = await GiftCard.findOneAndUpdate(
+      { _id: giftCard._id, isActive: true, balance: { $gt: 0 } },
+      {
+        $set: {
+          balance: 0,
+          isActive: false,
+          owner: recipientUser._id as Types.ObjectId,
+          redeemedToWallet: true,
+        },
+      },
+      { new: false }
+    );
+    if (!claimed) {
+      res.status(400).json({ success: false, message: 'This Gift Card has already been redeemed' });
+      return;
+    }
 
-    recipientUser.walletBalance = (recipientUser.walletBalance || 0) + giftAmount;
-    await recipientUser.save();
-
-    giftCard.balance = 0;
-    giftCard.isActive = false;
-    giftCard.owner = recipientUser._id as Types.ObjectId;
-    giftCard.redeemedToWallet = true;
-    await giftCard.save();
+    const giftAmount = claimed.balance;
+    const updatedRecipient = await User.findByIdAndUpdate(
+      recipientUser._id,
+      { $inc: { walletBalance: giftAmount } },
+      { new: true }
+    );
 
     await Transaction.create({
       user: recipientUser._id,
       type: 'Credit',
       amount: giftAmount,
-      description: `Redeemed Gift Card ${giftCard.code} to Wallet (Processed by Admin)`
+      description: `Redeemed Gift Card ${claimed.code} to Wallet (Processed by Admin)`
     });
 
-    await EmailService.sendGiftCardRedeem(recipientUser, giftCard);
+    await EmailService.sendGiftCardRedeem(updatedRecipient || recipientUser, claimed);
 
     res.status(200).json({
       success: true,
       message: `Gift card redeemed successfully! ₹${giftAmount.toFixed(2)} added to ${recipientUser.name}'s wallet.`,
-      walletBalance: recipientUser.walletBalance
+      walletBalance: updatedRecipient?.walletBalance ?? recipientUser.walletBalance
     });
   } catch (error: any) {
     res.status(500).json({ success: false, message: getPublicErrorMessage(error, 'Promo operation failed') });

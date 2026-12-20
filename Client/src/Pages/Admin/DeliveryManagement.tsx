@@ -63,7 +63,7 @@ const DeliveryManagement: React.FC = () => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
   const fetchExecutives = useCallback(async () => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
@@ -71,9 +71,6 @@ const DeliveryManagement: React.FC = () => {
     try {
       setLoading(true);
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`
-        },
         withCredentials: true
       };
 
@@ -88,17 +85,14 @@ const DeliveryManagement: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   const fetchWithdrawalRequests = useCallback(async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     try {
       setLoadingWithdrawals(true);
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`
-        },
         withCredentials: true
       };
 
@@ -113,17 +107,14 @@ const DeliveryManagement: React.FC = () => {
     } finally {
       setLoadingWithdrawals(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   const fetchDeliveryReviews = useCallback(async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     try {
       setLoadingReviews(true);
       const config = {
-        headers: {
-          Authorization: `Bearer ${auth.token}`
-        },
         withCredentials: true
       };
 
@@ -138,7 +129,7 @@ const DeliveryManagement: React.FC = () => {
     } finally {
       setLoadingReviews(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     fetchExecutives();
@@ -147,13 +138,12 @@ const DeliveryManagement: React.FC = () => {
   }, [fetchExecutives, fetchWithdrawalRequests, fetchDeliveryReviews]);
 
   const handleUpdateStatus = async (id: string, status: 'Approved' | 'Rejected') => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     try {
       setActionLoading(id);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true
@@ -194,13 +184,12 @@ const DeliveryManagement: React.FC = () => {
   };
 
   const handleUpdateWithdrawalStatus = async (id: string, status: 'Approved' | 'Rejected') => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     if (!window.confirm(`Are you sure you want to ${status.toLowerCase()} this withdrawal request?`)) return;
 
     try {
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true
@@ -249,7 +238,6 @@ const DeliveryManagement: React.FC = () => {
       setActionLoading(exec._id);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth?.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true

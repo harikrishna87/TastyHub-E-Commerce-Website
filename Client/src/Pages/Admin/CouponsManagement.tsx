@@ -96,10 +96,10 @@ const CouponsManagement: React.FC = () => {
   }, [backendUrl]);
 
   const fetchCoupons = useCallback(async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true
       };
       const response = await axios.get(`${backendUrl}/api/promo/coupons`, config);
@@ -109,13 +109,13 @@ const CouponsManagement: React.FC = () => {
     } catch (err) {
       console.error('Error fetching coupons:', err);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   const fetchDiscounts = useCallback(async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true
       };
       const response = await axios.get(`${backendUrl}/api/promo/discounts`, config);
@@ -125,31 +125,31 @@ const CouponsManagement: React.FC = () => {
     } catch (err) {
       console.error('Error fetching discounts:', err);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     const init = async () => {
       setLoadingLists(true);
       await fetchProducts();
-      if (auth?.token) {
+      if (auth?.isAuthenticated) {
         await Promise.all([fetchCoupons(), fetchDiscounts()]);
       }
       setLoadingLists(false);
     };
     init();
-  }, [auth?.token, fetchProducts, fetchCoupons, fetchDiscounts]);
+  }, [auth?.isAuthenticated, fetchProducts, fetchCoupons, fetchDiscounts]);
 
   useEffect(() => {
     setTargetVal('');
   }, [targetType]);
 
   const handleDeleteCoupon = async (id: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     if (!window.confirm('Are you sure you want to delete this coupon code?')) return;
 
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true
       };
       const response = await axios.delete(`${backendUrl}/api/promo/coupons/${id}`, config);
@@ -166,12 +166,12 @@ const CouponsManagement: React.FC = () => {
   };
 
   const handleDeleteDiscount = async (id: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
     if (!window.confirm('Are you sure you want to delete this catalog discount?')) return;
 
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true
       };
       const response = await axios.delete(`${backendUrl}/api/promo/discounts/${id}`, config);
@@ -189,7 +189,7 @@ const CouponsManagement: React.FC = () => {
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     if (!couponCode || discountValue <= 0 || !expiryDate) {
       toast.current?.show({
@@ -204,7 +204,6 @@ const CouponsManagement: React.FC = () => {
       setLoadingCoupon(true);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true
@@ -256,7 +255,7 @@ const CouponsManagement: React.FC = () => {
 
   const handleCreateDiscount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     if (!discName || !targetVal || discPercent <= 0 || discPercent > 100) {
       toast.current?.show({
@@ -271,7 +270,6 @@ const CouponsManagement: React.FC = () => {
       setLoadingDiscount(true);
       const config = {
         headers: {
-          Authorization: `Bearer ${auth.token}`,
           'Content-Type': 'application/json'
         },
         withCredentials: true

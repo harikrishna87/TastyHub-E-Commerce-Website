@@ -134,12 +134,12 @@ const DatabaseBackup: React.FC = () => {
   });
 
   const authConfig = useMemo(() => ({
-    headers: { Authorization: `Bearer ${auth?.token}` },
+    
     withCredentials: true,
-  }), [auth?.token]);
+  }), [auth?.isAuthenticated]);
 
   const fetchStatus = useCallback(async (silent = false) => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
@@ -163,7 +163,7 @@ const DatabaseBackup: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [auth?.token, backendUrl, authConfig]);
+  }, [auth?.isAuthenticated, backendUrl, authConfig]);
 
   useEffect(() => {
     fetchStatus();
@@ -376,7 +376,6 @@ const DatabaseBackup: React.FC = () => {
         formData.append('collections', JSON.stringify(uploadSelectedKeys));
         res = await axios.post(`${backendUrl}/api/admin/backup/restore/upload`, formData, {
           headers: {
-            Authorization: `Bearer ${auth?.token}`,
             'Content-Type': 'multipart/form-data',
           },
           withCredentials: true,

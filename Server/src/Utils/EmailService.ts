@@ -1,14 +1,14 @@
-import * as brevo from '@getbrevo/brevo';
-import { IOrder, IOrderItem, IShippingAddress } from '../Types';
+import { BrevoClient } from '@getbrevo/brevo';
+import { IOrderItem, IShippingAddress } from '../Types';
 import { escapeHtml } from './security';
 
 class EmailService {
-  private apiInstance: brevo.TransactionalEmailsApi;
+  private brevo: BrevoClient;
 
   constructor() {
-    const apiKey = process.env.BREVO_API_KEY || '';
-    this.apiInstance = new brevo.TransactionalEmailsApi();
-    this.apiInstance.setApiKey(brevo.TransactionalEmailsApiApiKeys.apiKey, apiKey);
+    this.brevo = new BrevoClient({
+      apiKey: process.env.BREVO_API_KEY || '',
+    });
   }
 
   private generateOrderItemsHTML(items: IOrderItem[]): string {
@@ -88,7 +88,7 @@ class EmailService {
     const addressHTML = this.generateAddressHTML(order.shippingAddress);
     const pricingHTML = this.generatePricingHTML(order);
 
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
 
     sendSmtpEmail.to = [{
       email: order.user.email,
@@ -208,7 +208,7 @@ class EmailService {
     `;
 
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Order confirmation email sent successfully to ${order.user.email} via Brevo`);
     } catch (error: any) {
       console.error('❌ Failed to send order confirmation email:', error);
@@ -258,7 +258,7 @@ class EmailService {
       icon: ''
     };
 
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
 
     sendSmtpEmail.to = [{
       email: order.user.email,
@@ -375,7 +375,7 @@ class EmailService {
     `;
 
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Order status update email sent successfully to ${order.user.email} via Brevo`);
     } catch (error: any) {
       console.error('❌ Failed to send order status update email:', error);
@@ -387,7 +387,7 @@ class EmailService {
   }
 
   async sendDERegistrationPending(deUser: any): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{ email: deUser.email, name: deUser.name }];
     sendSmtpEmail.sender = {
       email: process.env.BREVO_FROM_EMAIL || '',
@@ -419,7 +419,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ DE registration email sent to ${deUser.email}`);
     } catch (error: any) {
       console.error('Failed to send DE registration email:', error);
@@ -427,7 +427,7 @@ class EmailService {
   }
 
   async sendDEStatusUpdate(deUser: any, status: string): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{ email: deUser.email, name: deUser.name }];
     sendSmtpEmail.sender = {
       email: process.env.BREVO_FROM_EMAIL || '',
@@ -465,7 +465,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ DE status update email sent to ${deUser.email}`);
     } catch (error: any) {
       console.error('Failed to send DE status email:', error);
@@ -473,7 +473,7 @@ class EmailService {
   }
 
   async sendGiftCardPurchase(buyer: any, giftCard: any): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{ email: giftCard.recipientEmail || buyer.email, name: 'Gift Card Recipient' }];
     sendSmtpEmail.sender = {
       email: process.env.BREVO_FROM_EMAIL || '',
@@ -507,7 +507,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Gift card email sent to ${giftCard.recipientEmail || buyer.email}`);
     } catch (error: any) {
       console.error('Failed to send Gift Card purchase email:', error);
@@ -515,7 +515,7 @@ class EmailService {
   }
 
   async sendGiftCardRedeem(user: any, giftCard: any): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{ email: user.email, name: user.name }];
     sendSmtpEmail.sender = {
       email: process.env.BREVO_FROM_EMAIL || '',
@@ -548,7 +548,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Gift card redeem email sent to ${user.email}`);
     } catch (error: any) {
       console.error('Failed to send Gift Card redeem email:', error);
@@ -556,7 +556,7 @@ class EmailService {
   }
 
   async sendComboDealPurchase(user: any, comboDeal: any): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{ email: user.email, name: user.name }];
     sendSmtpEmail.sender = {
       email: process.env.BREVO_FROM_EMAIL || '',
@@ -591,7 +591,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Combo deal email sent to ${user.email}`);
     } catch (error: any) {
       console.error('Failed to send Combo Deal purchase email:', error);
@@ -599,7 +599,7 @@ class EmailService {
   }
 
   async sendContactInquiryEmail(inquiry: any): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{
       email: process.env.BREVO_FROM_EMAIL || 'admin@tastyhub.com',
       name: 'TastyHub Admin'
@@ -643,7 +643,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Contact inquiry email sent successfully to admin via Brevo`);
     } catch (error: any) {
       console.error('❌ Failed to send contact inquiry email:', error);
@@ -651,7 +651,7 @@ class EmailService {
   }
 
   async sendInquiryConfirmationToCustomer(inquiry: any): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{ email: inquiry.email, name: inquiry.fullname }];
     sendSmtpEmail.sender = {
       email: process.env.BREVO_FROM_EMAIL || 'support@tastyhub.com',
@@ -692,7 +692,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Confirmation email sent to customer ${inquiry.email}`);
     } catch (error: any) {
       console.error('❌ Failed to send confirmation email to customer:', error);
@@ -700,7 +700,7 @@ class EmailService {
   }
 
   async sendInquiryReplyToCustomer(inquiry: any, replyMessage: string): Promise<void> {
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    const sendSmtpEmail: any = {};
     sendSmtpEmail.to = [{ email: inquiry.email, name: inquiry.fullname }];
     sendSmtpEmail.sender = {
       email: process.env.BREVO_FROM_EMAIL || 'support@tastyhub.com',
@@ -736,7 +736,7 @@ class EmailService {
       </html>
     `;
     try {
-      await this.apiInstance.sendTransacEmail(sendSmtpEmail);
+      await this.brevo.transactionalEmails.sendTransacEmail(sendSmtpEmail);
       console.log(`✅ Admin reply email sent successfully to customer ${inquiry.email}`);
     } catch (error: any) {
       console.error('❌ Failed to send admin reply email to customer:', error);

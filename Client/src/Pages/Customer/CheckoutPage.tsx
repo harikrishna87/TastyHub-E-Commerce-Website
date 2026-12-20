@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
+import { getJsonSecurityHeaders, getSecurityHeaders } from '../../utils/securityHeaders';
 import { CheckoutPageSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import axios from 'axios';
 import { Button } from 'primereact/button';
@@ -126,17 +127,14 @@ const CheckoutPage: React.FC = () => {
   };
 
   const fetchCartAndUser = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     try {
       setLoading(true);
 
       const cartRes = await fetch(`${backendUrl}/api/cart/get_cart_items`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Content-Type': 'application/json',
-        },
+        headers: getJsonSecurityHeaders(true),
         credentials: 'include',
       });
 
@@ -161,10 +159,7 @@ const CheckoutPage: React.FC = () => {
 
       const userRes = await fetch(`${backendUrl}/api/auth/getme`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Content-Type': 'application/json',
-        },
+        headers: getJsonSecurityHeaders(true),
         credentials: 'include',
       });
 
@@ -196,10 +191,8 @@ const CheckoutPage: React.FC = () => {
       }
       const settingsRes = await fetch(`${backendUrl}/api/auth/settings`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Content-Type': 'application/json',
-        },
+        credentials: 'include',
+        headers: getJsonSecurityHeaders(true),
       });
       const settingsData = await settingsRes.json();
       if (settingsData?.success && settingsData.settings) {
@@ -215,16 +208,14 @@ const CheckoutPage: React.FC = () => {
   };
 
   const handleApplyCoupon = async () => {
-    if (!couponInput.trim() || !auth?.token) return;
+    if (!couponInput.trim() || !auth?.isAuthenticated) return;
 
     try {
       setCouponError('');
       const res = await fetch(`${backendUrl}/api/promo/coupons/check/${couponInput.trim().toUpperCase()}`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Content-Type': 'application/json',
-        },
+        credentials: 'include',
+        headers: getJsonSecurityHeaders(true),
       });
 
       const data = await res.json();
@@ -242,16 +233,14 @@ const CheckoutPage: React.FC = () => {
   };
 
   const handleApplyGiftCard = async () => {
-    if (!giftCardInput.trim() || !auth?.token) return;
+    if (!giftCardInput.trim() || !auth?.isAuthenticated) return;
 
     try {
       setGiftCardError('');
       const res = await fetch(`${backendUrl}/api/promo/giftcards/check/${giftCardInput.trim().toUpperCase()}`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${auth.token}`,
-          'Content-Type': 'application/json',
-        },
+        credentials: 'include',
+        headers: getJsonSecurityHeaders(true),
       });
 
       const data = await res.json();
@@ -322,16 +311,13 @@ const CheckoutPage: React.FC = () => {
   };
 
   const saveAddressToProfile = async () => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     try {
       await fetch(`${backendUrl}/api/auth/updateprofile`, {
         method: 'PUT',
         credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${auth.token}`,
-        },
+        headers: getJsonSecurityHeaders(true),
         body: JSON.stringify({ shippingAddress }),
       });
     } catch {
@@ -357,12 +343,13 @@ const CheckoutPage: React.FC = () => {
   };
 
   const clearCartAndRedirect = async (_orderId: string, successMessage: string) => {
-    if (!auth?.token) return;
+    if (!auth?.isAuthenticated) return;
 
     await fetch(`${backendUrl}/api/cart/clear_cart`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${auth.token}` },
+      
       credentials: 'include',
+      headers: getSecurityHeaders(true),
     });
 
     if ((window as any).updateCartCount) {
@@ -376,7 +363,7 @@ const CheckoutPage: React.FC = () => {
   };
 
   const createOrder = async (paymentMethod: string, paymentId?: string) => {
-    if (!auth?.token) return null;
+    if (!auth?.isAuthenticated) return null;
 
     const res = await axios.post(
       `${backendUrl}/api/orders`,
@@ -390,7 +377,7 @@ const CheckoutPage: React.FC = () => {
         comboId: comboDeal?._id,
       },
       {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       }
     );
@@ -406,7 +393,7 @@ const CheckoutPage: React.FC = () => {
       return;
     }
 
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       navigate('/');
       return;
     }
@@ -446,7 +433,7 @@ const CheckoutPage: React.FC = () => {
     try {
       setPlacingOrder(true);
       const rzpConfig = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       };
       const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`, rzpConfig);

@@ -3,6 +3,8 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface IUserSession extends Document {
   user: mongoose.Types.ObjectId;
   rememberToken: string;
+  refreshTokenHash?: string;
+  refreshExpiresAt?: Date;
   expiresAt: Date;
   ipAddress?: string;
   userAgent?: string;
@@ -20,6 +22,14 @@ const UserSessionSchema = new Schema<IUserSession>({
     required: true,
     unique: true
   },
+  refreshTokenHash: {
+    type: String,
+    unique: true,
+    sparse: true,
+  },
+  refreshExpiresAt: {
+    type: Date,
+  },
   ipAddress: {
     type: String
   },
@@ -33,7 +43,7 @@ const UserSessionSchema = new Schema<IUserSession>({
   expiresAt: {
     type: Date,
     required: true,
-    index: { expires: 0 } 
+    index: { expires: 0 }
   }
 }, { timestamps: true });
 

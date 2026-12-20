@@ -120,7 +120,7 @@ const OrderAnalytics: React.FC = () => {
   const prevCountsRef = useRef({ revenue: 0, orders: 0, buyers: 0, rate: 0 });
 
   const fetchAnalytics = useCallback(async (silent = false) => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoading(false);
       return;
     }
@@ -129,7 +129,7 @@ const OrderAnalytics: React.FC = () => {
       else setRefreshing(true);
 
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       };
       const [analyticsRes, backupRes] = await Promise.allSettled([
@@ -150,10 +150,10 @@ const OrderAnalytics: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
-    if (auth?.token) {
+    if (auth?.isAuthenticated) {
       if (!hasFetchedRef.current) {
         hasFetchedRef.current = true;
         fetchAnalytics(false);
@@ -161,7 +161,7 @@ const OrderAnalytics: React.FC = () => {
       const interval = setInterval(() => fetchAnalytics(true), 45000);
       return () => clearInterval(interval);
     }
-  }, [auth?.token, fetchAnalytics]);
+  }, [auth?.isAuthenticated, fetchAnalytics]);
 
   const ov = data?.overview || {};
 

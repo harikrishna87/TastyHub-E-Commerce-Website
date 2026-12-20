@@ -313,9 +313,8 @@ const ProfilePage: React.FC = () => {
 
   const fetchSettings = async () => {
     try {
-      const token = authContext?.token || localStorage.getItem('token');
       const response = await axios.get(`${backendUrl}/api/auth/settings`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
       if (response.data.success && response.data.settings) {
@@ -336,7 +335,6 @@ const ProfilePage: React.FC = () => {
     e.preventDefault();
     try {
       setSavingSettings(true);
-      const token = authContext?.token || localStorage.getItem('token');
       const response = await axios.put(`${backendUrl}/api/auth/settings`, {
         storeName,
         storeStatus,
@@ -345,7 +343,7 @@ const ProfilePage: React.FC = () => {
         supportEmail,
         supportPhone
       }, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
       if (response.data.success) {
@@ -370,15 +368,13 @@ const ProfilePage: React.FC = () => {
   const fetchUserProfile = async () => {
     try {
       setFetchLoading(true);
-      const token = authContext?.token || localStorage.getItem('token');
-
-      if (!token) {
+      if (!authContext?.isAuthenticated) {
         setFetchLoading(false);
         return;
       }
 
       const response = await axios.get(`${backendUrl}/api/auth/getme`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
 
@@ -407,12 +403,11 @@ const ProfilePage: React.FC = () => {
   };
 
   const fetchOrdersList = async () => {
-    const token = authContext?.token || localStorage.getItem('token');
-    if (!token) return;
+    if (!authContext?.isAuthenticated) return;
     try {
       setLoadingOrders(true);
       const res = await axios.get(`${backendUrl}/api/orders/myorders`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
       if (res.data.success) {
@@ -426,12 +421,11 @@ const ProfilePage: React.FC = () => {
   };
 
   const fetchGiftCardsList = async () => {
-    const token = authContext?.token || localStorage.getItem('token');
-    if (!token) return;
+    if (!authContext?.isAuthenticated) return;
     try {
       setLoadingGiftCards(true);
       const res = await axios.get(`${backendUrl}/api/promo/giftcards/my`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
       if (res.data.success) {
@@ -445,11 +439,10 @@ const ProfilePage: React.FC = () => {
   };
 
   const fetchTransactionsList = async () => {
-    const token = authContext?.token || localStorage.getItem('token');
-    if (!token) return;
+    if (!authContext?.isAuthenticated) return;
     try {
       await axios.get(`${backendUrl}/api/promo/transactions/my`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
     } catch (err) {
@@ -458,12 +451,11 @@ const ProfilePage: React.FC = () => {
   };
 
   const fetchCouponsList = async () => {
-    const token = authContext?.token || localStorage.getItem('token');
-    if (!token) return;
+    if (!authContext?.isAuthenticated) return;
     try {
       setLoadingCoupons(true);
       const res = await axios.get(`${backendUrl}/api/promo/coupons/announcements`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
       if (res.data.success) {
@@ -478,7 +470,7 @@ const ProfilePage: React.FC = () => {
 
   useEffect(() => {
     fetchUserProfile();
-  }, [authContext?.token]);
+  }, [authContext?.isAuthenticated]);
 
   useEffect(() => {
     const activeTabParam = searchParams.get('tab');
@@ -534,12 +526,9 @@ const ProfilePage: React.FC = () => {
       setImageUploading(true);
       const formData = new FormData();
       formData.append('image', file);
-
-      const token = authContext?.token || localStorage.getItem('token');
       const response = await axios.post(`${backendUrl}/api/auth/upload-image`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
-          Authorization: `Bearer ${token}`
         },
         withCredentials: true
       });
@@ -549,8 +538,8 @@ const ProfilePage: React.FC = () => {
         setProfileData(response.data.user);
         toast.current?.show({ severity: 'success', summary: 'Success', detail: 'Profile picture updated successfully' });
 
-        if (authContext?.login && token) {
-          authContext.login(response.data.user, token);
+        if (authContext?.login) {
+          authContext.login(response.data.user);
         }
       }
     } catch (err: any) {
@@ -565,12 +554,10 @@ const ProfilePage: React.FC = () => {
     e.preventDefault();
     try {
       setActionLoading(true);
-      const token = authContext?.token || localStorage.getItem('token');
-
       const response = await axios.put(`${backendUrl}/api/auth/updateprofile`, {
         shippingAddress: addressForm
       }, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
 
@@ -596,13 +583,11 @@ const ProfilePage: React.FC = () => {
 
     try {
       setActionLoading(true);
-      const token = authContext?.token || localStorage.getItem('token');
-
       const response = await axios.put(`${backendUrl}/api/auth/update-password`, {
         currentPassword,
         newPassword
       }, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       });
 
@@ -630,10 +615,8 @@ const ProfilePage: React.FC = () => {
 
     try {
       setActionLoading(true);
-      const token = authContext?.token || localStorage.getItem('token');
-
       const response = await axios.delete(`${backendUrl}/api/auth/delete-account`, {
-        headers: { Authorization: `Bearer ${token}` },
+        
         data: { password: deletePassword },
         withCredentials: true
       });
@@ -672,7 +655,7 @@ const ProfilePage: React.FC = () => {
     try {
       setPurchasing(true);
       const rzpConfig = {
-        headers: { Authorization: `Bearer ${authContext?.token}` },
+        
         withCredentials: true,
       };
       const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`, rzpConfig);
@@ -705,7 +688,7 @@ const ProfilePage: React.FC = () => {
                 recipientEmail: giftCardRecipientEmail || undefined,
                 paymentId: response.razorpay_payment_id
               }, {
-                headers: { Authorization: `Bearer ${authContext?.token}` },
+                
                 withCredentials: true
               });
 
@@ -749,13 +732,13 @@ const ProfilePage: React.FC = () => {
 
     try {
       setRedeeming(true);
-      const config = { headers: { Authorization: `Bearer ${authContext?.token}` }, withCredentials: true };
+      const config = {  withCredentials: true };
       const res = await axios.post(`${backendUrl}/api/promo/giftcards/redeem`, { code: redeemCode.trim() }, config);
 
       if (res.data.success) {
         toast.current?.show({ severity: 'success', summary: 'Redeemed', detail: res.data.message || 'Wallet balance updated!' });
-        if (authContext?.login && authContext.user && authContext.token && res.data.walletBalance !== undefined) {
-          authContext.login({ ...authContext.user, walletBalance: res.data.walletBalance } as any, authContext.token);
+        if (authContext?.login && authContext.user && res.data.walletBalance !== undefined) {
+          authContext.login({ ...authContext.user, walletBalance: res.data.walletBalance } as any);
           setProfileData(prev => prev ? { ...prev, walletBalance: res.data.walletBalance } : null);
         }
         setRedeemModalOpen(false);
@@ -775,13 +758,13 @@ const ProfilePage: React.FC = () => {
     try {
       setRedeemCode(code);
       setRedeeming(true);
-      const config = { headers: { Authorization: `Bearer ${authContext?.token}` }, withCredentials: true };
+      const config = {  withCredentials: true };
       const res = await axios.post(`${backendUrl}/api/promo/giftcards/redeem`, { code: code.trim() }, config);
 
       if (res.data.success) {
         toast.current?.show({ severity: 'success', summary: 'Redeemed', detail: res.data.message || 'Wallet balance updated!' });
-        if (authContext?.login && authContext.user && authContext.token && res.data.walletBalance !== undefined) {
-          authContext.login({ ...authContext.user, walletBalance: res.data.walletBalance } as any, authContext.token);
+        if (authContext?.login && authContext.user && res.data.walletBalance !== undefined) {
+          authContext.login({ ...authContext.user, walletBalance: res.data.walletBalance } as any);
           setProfileData(prev => prev ? { ...prev, walletBalance: res.data.walletBalance } : null);
         }
         fetchGiftCardsList();
@@ -831,10 +814,8 @@ const ProfilePage: React.FC = () => {
     }
 
     try {
-      const token = authContext?.token || localStorage.getItem('token');
       const config = {
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         withCredentials: true,
@@ -870,10 +851,8 @@ const ProfilePage: React.FC = () => {
   const handleRetryOrder = async (orderId: string) => {
     try {
       setRetryLoading(true);
-      const token = authContext?.token || localStorage.getItem('token');
       const config = {
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         withCredentials: true,
@@ -952,9 +931,8 @@ const ProfilePage: React.FC = () => {
 
     setSubmittingReview(true);
     try {
-      const token = authContext?.token || localStorage.getItem('token');
       const config = {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       };
 
@@ -1004,9 +982,8 @@ const ProfilePage: React.FC = () => {
 
     setSubmittingReview(true);
     try {
-      const token = authContext?.token || localStorage.getItem('token');
       const config = {
-        headers: { Authorization: `Bearer ${token}` },
+        
         withCredentials: true
       };
 
@@ -1243,8 +1220,7 @@ const ProfilePage: React.FC = () => {
                 options={[{ label: 'Online / Available for Duty', value: 'available' }, { label: 'Offline / Duty ended', value: 'offline' }]}
                 onChange={(e) => {
                   const val = e.value === 'available';
-                  const token = authContext?.token || localStorage.getItem('token');
-                  axios.put(`${backendUrl}/api/auth/updateprofile`, { isAvailable: val }, { headers: { Authorization: `Bearer ${token}` } }).then(res => {
+                  axios.put(`${backendUrl}/api/auth/updateprofile`, { isAvailable: val }, { }).then(res => {
                     if (res.data.success) {
                       setProfileData(prev => prev ? { ...prev, isAvailable: val } : null);
                       toast.current?.show({ severity: 'success', summary: 'Status Updated', detail: `Availability set to ${val ? 'Online' : 'Offline'}` });

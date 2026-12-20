@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { AuthContext } from '../../context/AuthContext';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { SkelTableRows } from '../../Components/Skeletons/SkeletonPrimitives';
 import axios from 'axios';
 import { Button } from 'primereact/button';
@@ -40,7 +39,6 @@ interface OfferBanner {
 }
 
 const RestaurantsManagement: React.FC = () => {
-  const auth = useContext(AuthContext);
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
   const toastRef = useRef<Toast>(null);
   const [searchParams] = useSearchParams();
@@ -156,7 +154,7 @@ const RestaurantsManagement: React.FC = () => {
 
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth?.token}` },
+        
         withCredentials: true
       };
 
@@ -186,7 +184,7 @@ const RestaurantsManagement: React.FC = () => {
 
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth?.token}` },
+        
         withCredentials: true
       };
       const res = await axios.delete(`${backendUrl}/api/restaurants/${id}`, config);
@@ -240,7 +238,7 @@ const RestaurantsManagement: React.FC = () => {
 
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth?.token}` },
+        
         withCredentials: true
       };
 
@@ -270,7 +268,7 @@ const RestaurantsManagement: React.FC = () => {
 
     try {
       const config = {
-        headers: { Authorization: `Bearer ${auth?.token}` },
+        
         withCredentials: true
       };
       const res = await axios.delete(`${backendUrl}/api/offers/${id}`, config);

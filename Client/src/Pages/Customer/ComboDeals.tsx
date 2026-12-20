@@ -83,8 +83,7 @@ export default function ComboDeals() {
 
     try {
       setBuyingCombo(prev => ({ ...prev, [combo._id]: true }));
-      const token = auth.token || localStorage.getItem('token');
-      const headers = { Authorization: `Bearer ${token}` };
+      const headers: Record<string, string> = {};
 
       await axios.delete(`${backendUrl}/api/cart/clear_cart`, { headers, withCredentials: true });
 

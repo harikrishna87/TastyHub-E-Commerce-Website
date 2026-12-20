@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { Types } from "mongoose";
 import OfferBanner from "../Models/OfferBanner";
-import { getPublicErrorMessage } from "../Utils/security";
+import { getPublicErrorMessage, isSafeImageUrl } from "../Utils/security";
 
 const defaultBanners = [
   {
@@ -50,16 +50,7 @@ export const getAllBanners = async (req: Request, res: Response) => {
   try {
     let banners = await OfferBanner.find({});
 
-    const hasOldBanners = banners.some(
-      (b) =>
-        b.title === "Flat 50% Off On First Order" ||
-        b.title === "Weekend Combo Feasts" ||
-        b.image.includes("unsplash.com")
-    );
-
-    if (banners.length === 0 || hasOldBanners) {
-      console.log("🌱 Resetting and seeding new custom gourmet banners...");
-      await OfferBanner.deleteMany({});
+    if (banners.length === 0) {
       await OfferBanner.insertMany(defaultBanners);
       banners = await OfferBanner.find({});
     }
@@ -86,6 +77,9 @@ export const createBanner = async (req: Request, res: Response) => {
         success: false,
         message: "Please fill in all required fields (title, subtitle, image, linkCategory, discountText)"
       });
+    }
+    if (!isSafeImageUrl(image)) {
+      return res.status(400).json({ success: false, message: "Invalid image URL" });
     }
 
     const banner = await OfferBanner.create({
@@ -131,6 +125,9 @@ export const updateBanner = async (req: Request, res: Response) => {
       if (req.body[field] !== undefined) {
         updateData[field] = req.body[field];
       }
+    }
+    if (updateData.image !== undefined && !isSafeImageUrl(updateData.image)) {
+      return res.status(400).json({ success: false, message: "Invalid image URL" });
     }
 
     banner = await OfferBanner.findByIdAndUpdate(id, updateData, {

@@ -46,7 +46,7 @@ const GiftCards: React.FC = () => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
   const fetchMyGiftCards = useCallback(async () => {
-    if (!auth?.token) {
+    if (!auth?.isAuthenticated) {
       setLoadingCards(false);
       return;
     }
@@ -54,7 +54,7 @@ const GiftCards: React.FC = () => {
     try {
       setLoadingCards(true);
       const config = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       };
       const res = await axios.get(`${backendUrl}/api/promo/giftcards/my`, config);
@@ -71,7 +71,7 @@ const GiftCards: React.FC = () => {
     } finally {
       setLoadingCards(false);
     }
-  }, [auth?.token, backendUrl]);
+  }, [auth?.isAuthenticated, backendUrl]);
 
   useEffect(() => {
     const script = document.createElement('script');
@@ -115,7 +115,7 @@ const GiftCards: React.FC = () => {
       setPurchasing(true);
 
       const rzpConfig = {
-        headers: { Authorization: `Bearer ${auth.token}` },
+        
         withCredentials: true,
       };
       const keyRes = await axios.get<{ key: string }>(`${backendUrl}/razorpay/getkey`, rzpConfig);
@@ -156,7 +156,7 @@ const GiftCards: React.FC = () => {
                   paymentId: response.razorpay_payment_id
                 },
                 {
-                  headers: { Authorization: `Bearer ${auth?.token}` },
+                  
                   withCredentials: true
                 }
               );
@@ -223,7 +223,7 @@ const GiftCards: React.FC = () => {
     try {
       setRedeeming(true);
       const config = {
-        headers: { Authorization: `Bearer ${auth?.token}` },
+        
         withCredentials: true,
       };
       const res = await axios.post(`${backendUrl}/api/promo/giftcards/redeem`, {
@@ -237,8 +237,8 @@ const GiftCards: React.FC = () => {
           detail: res.data.message || 'Wallet balance updated successfully!'
         });
         
-        if (auth?.login && auth.user && auth.token && res.data.walletBalance !== undefined) {
-          auth.login({ ...auth.user, walletBalance: res.data.walletBalance } as any, auth.token);
+        if (auth?.login && auth.user && res.data.walletBalance !== undefined) {
+          auth.login({ ...auth.user, walletBalance: res.data.walletBalance } as any);
         }
 
         setRedeemModalOpen(false);
@@ -262,7 +262,7 @@ const GiftCards: React.FC = () => {
     try {
       setRedeemCode(code);
       setRedeeming(true);
-      const config = { headers: { Authorization: `Bearer ${auth?.token}` }, withCredentials: true };
+      const config = {  withCredentials: true };
       const res = await axios.post(`${backendUrl}/api/promo/giftcards/redeem`, { code: code.trim() }, config);
 
       if (res.data.success) {
@@ -272,8 +272,8 @@ const GiftCards: React.FC = () => {
           detail: res.data.message || 'Wallet balance updated successfully!'
         });
         
-        if (auth?.login && auth.user && auth.token && res.data.walletBalance !== undefined) {
-          auth.login({ ...auth.user, walletBalance: res.data.walletBalance } as any, auth.token);
+        if (auth?.login && auth.user && res.data.walletBalance !== undefined) {
+          auth.login({ ...auth.user, walletBalance: res.data.walletBalance } as any);
         }
 
         fetchMyGiftCards();

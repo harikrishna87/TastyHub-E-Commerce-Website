@@ -17,6 +17,9 @@ const GoogleCallback = () => {
 
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
+    const returnedState = params.get('state');
+    const expectedState = sessionStorage.getItem('google_oauth_state');
+    sessionStorage.removeItem('google_oauth_state');
     const errorParam = params.get('error');
 
     if (errorParam) {
@@ -28,6 +31,12 @@ const GoogleCallback = () => {
     if (!code) {
       setError('No authorization code received. Redirecting...');
       setTimeout(() => navigate('/'), 2000);
+      return;
+    }
+
+    if (expectedState && (!returnedState || returnedState !== expectedState)) {
+      setError('Invalid OAuth session state. Please try signing in again.');
+      setTimeout(() => navigate('/user/auth'), 2000);
       return;
     }
 
@@ -44,7 +53,7 @@ const GoogleCallback = () => {
         );
 
         if (response.data.success) {
-          auth?.login(response.data.user, response.data.token, response.data.rememberToken);
+          auth?.login(response.data.user);
           navigate('/');
         } else {
           setError(response.data.message || 'Google sign-in failed. Redirecting...');

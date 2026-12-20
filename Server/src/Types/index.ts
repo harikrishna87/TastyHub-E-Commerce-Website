@@ -12,6 +12,7 @@ export interface IShippingAddress {
 }
 
 export interface IUser extends Document {
+  id?: string;
   name?: string;
   email: string;
   password?: string;
@@ -24,6 +25,7 @@ export interface IUser extends Document {
   isAvailable?: boolean;
   isActive?: boolean;
   walletBalance?: number;
+  tokenVersion?: number;
   accessedCoupons?: Types.ObjectId[];
   rating?: IRating;
   createdAt: Date;

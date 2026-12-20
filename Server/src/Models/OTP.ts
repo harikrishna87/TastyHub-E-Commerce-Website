@@ -6,6 +6,8 @@ export interface IOTP extends Document {
   userData?: Record<string, any>;
   type: 'register' | 'reset';
   verified: boolean;
+  resetTokenHash?: string;
+  resendCount: number;
   attempts: number;
   expiresAt: Date;
 }
@@ -31,6 +33,13 @@ const OTPSchema = new Schema<IOTP>({
   verified: {
     type: Boolean,
     default: false
+  },
+  resetTokenHash: {
+    type: String,
+  },
+  resendCount: {
+    type: Number,
+    default: 0
   },
   attempts: {
     type: Number,

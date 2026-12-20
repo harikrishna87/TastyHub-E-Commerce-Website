@@ -105,10 +105,10 @@ export const getAdminAnalytics = async (req: Request, res: Response): Promise<vo
       { label: '₹1,000–1,999', min: 1000, max: 2000, count: 0, revenue: 0 },
       { label: '₹2,000+', min: 2000, max: Infinity, count: 0, revenue: 0 },
     ];
-    const categorySalesMap: Record<string, { category: string; units: number; revenue: number; orderIds: Set<string> }> = {};
-    const topProductMap: Record<string, { name: string; category: string; units: number; revenue: number; image: string }> = {};
-    const cityMap: Record<string, { city: string; orders: number; revenue: number }> = {};
-    const customerOrderMap: Record<string, { _id: string; name: string; email: string; image?: string; orderCount: number; totalSpent: number; lastOrderDate: string }> = {};
+    const categorySalesMap: Record<string, { category: string; units: number; revenue: number; orderIds: Set<string> }> = Object.create(null);
+    const topProductMap: Record<string, { name: string; category: string; units: number; revenue: number; image: string }> = Object.create(null);
+    const cityMap: Record<string, { city: string; orders: number; revenue: number }> = Object.create(null);
+    const customerOrderMap: Record<string, { _id: string; name: string; email: string; image?: string; orderCount: number; totalSpent: number; lastOrderDate: string }> = Object.create(null);
     const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const dayOfWeekActivity = dayLabels.map((day) => ({ day, orders: 0, revenue: 0 }));
     const hourlyActivity = Array.from({ length: 24 }, (_, hour) => ({
@@ -429,8 +429,8 @@ export const getAdminAnalytics = async (req: Request, res: Response): Promise<vo
 
     const pendingInquiries = (inquiries as any[]).filter((i) => i.status === 'Pending').length;
     const repliedInquiries = (inquiries as any[]).filter((i) => i.status === 'Replied').length;
-    const orderTypeMap: Record<string, number> = {};
-    const dietaryMap: Record<string, number> = {};
+    const orderTypeMap: Record<string, number> = Object.create(null);
+    const dietaryMap: Record<string, number> = Object.create(null);
     let totalInquiryGuests = 0;
     for (const inq of inquiries as any[]) {
       const ot = (inq.orderType || 'General').trim();
