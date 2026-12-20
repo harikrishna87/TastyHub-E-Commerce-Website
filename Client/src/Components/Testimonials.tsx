@@ -1,6 +1,5 @@
-import React from 'react';
-import { Carousel } from 'primereact/carousel';
-import { Card } from 'primereact/card';
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, Quotes, Star } from '@phosphor-icons/react';
 
 interface Testimonial {
   id: number;
@@ -14,199 +13,167 @@ interface Testimonial {
 const testimonialsList: Testimonial[] = [
   {
     id: 1,
-    name: "Haarini",
-    role: "Regular Customer",
-    text: "The quality of food items and speedy delivery is exceptional. I've been ordering my meals here for years and the taste never fails!",
-    avatar: "https://images.unsplash.com/photo-1663893364107-a6ecd06cf615?q=80&w=150&h=150&auto=format&fit=crop",
-    rating: 5
+    name: 'Haarini',
+    role: 'Regular customer',
+    text: 'Food quality and delivery speed stay dependable on every order. I have ordered family meals here regularly and the taste remains consistent.',
+    avatar: 'https://images.unsplash.com/photo-1663893364107-a6ecd06cf615?q=80&w=150&h=150&auto=format&fit=crop',
+    rating: 5,
   },
   {
     id: 2,
-    name: "Srikanth",
-    role: "Food Blogger",
-    text: "Outstanding kitchen standards. The flavors are highly authentic and the food packaging is airtight and leak-proof. Highly recommended!",
-    avatar: "https://images.unsplash.com/photo-1641288883869-c463bc6c2a58?q=80&w=150&h=150&auto=format&fit=crop",
-    rating: 5
+    name: 'Srikanth',
+    role: 'Food blogger',
+    text: 'Reliable kitchen standards across categories. Flavors stay balanced and containers arrive sealed so sauces do not spill during transit.',
+    avatar: 'https://images.unsplash.com/photo-1641288883869-c463bc6c2a58?q=80&w=150&h=150&auto=format&fit=crop',
+    rating: 5,
   },
   {
     id: 3,
-    name: "Mahitha",
-    role: "Culinary Critic",
-    text: "TastyHub offers a remarkably diverse list of cuisines. From hot spicy biryanis to craft burgers, their culinary execution is top notch.",
-    avatar: "https://plus.unsplash.com/premium_photo-1691784781482-9af9bce05096?q=80&w=150&h=150&auto=format&fit=crop",
-    rating: 4.5
+    name: 'Mahitha',
+    role: 'Culinary critic',
+    text: 'TastyHub brings together a broad mix of local dishes. From spiced biryanis to craft burgers, preparation stays thoughtful and consistent.',
+    avatar: 'https://plus.unsplash.com/premium_photo-1691784781482-9af9bce05096?q=80&w=150&h=150&auto=format&fit=crop',
+    rating: 4.5,
   },
   {
     id: 4,
-    name: "Ramesh",
-    role: "Gourmet Chef",
-    text: "Outstanding chef-grade quality items. The veggies are fresh, meats are tender, and seasonings are perfect. My go-to food delivery app.",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop",
-    rating: 5
+    name: 'Ramesh',
+    role: 'Chef',
+    text: 'Fresh vegetables, tender cuts, and clean seasoning on every dish I have tried. It has become my regular pick when ordering dinner.',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop',
+    rating: 5,
   },
   {
     id: 5,
-    name: "Kavya",
-    role: "Home Cook",
-    text: "TastyHub thalis remind me of authentic home-cooked meals. Perfectly balanced spices, clean execution, and incredibly satisfying portions.",
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=150&h=150&auto=format&fit=crop",
-    rating: 4.5
+    name: 'Kavya',
+    role: 'Home cook',
+    text: 'TastyHub thalis remind me of familiar meals cooked at home. Balanced spice levels, clean packing, and filling portions.',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=150&h=150&auto=format&fit=crop',
+    rating: 4.5,
   },
   {
     id: 6,
-    name: "Deepika",
-    role: "Food Enthusiast",
-    text: "The delivery is lightning fast! The pizza is still bubbling hot when it arrives. Incredibly easy checkout and super friendly delivery agents.",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop",
-    rating: 5
-  }
+    name: 'Deepika',
+    role: 'Repeat diner',
+    text: 'Pizzas arrive warm and ready to slice. Checkout stays straightforward and delivery partners communicate clearly on arrival.',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
+    rating: 5,
+  },
 ];
 
 const Testimonials: React.FC = () => {
-  const responsiveOptions = [
-    {
-      breakpoint: '1300px',
-      numVisible: 3,
-      numScroll: 1
-    },
-    {
-      breakpoint: '1024px',
-      numVisible: 2,
-      numScroll: 1
-    },
-    {
-      breakpoint: '768px',
-      numVisible: 1,
-      numScroll: 1
-    }
-  ];
-
-  const testimonialTemplate = (t: Testimonial) => {
-    const fullStars = Math.floor(t.rating);
-    const hasHalfStar = t.rating % 1 !== 0;
-
-    return (
-      <div style={{ padding: '12px' }}>
-        <Card
-          style={{
-            backgroundColor: '#ffffff',
-            border: '1px solid #f1f5f9',
-            borderRadius: '16px',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.02)',
-            transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-            minHeight: '260px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            position: 'relative'
-          }}
-          className="testimonial-card-neat"
-        >
-          <i className="pi pi-quote-right" style={{
-            position: 'absolute',
-            top: '20px',
-            right: '20px',
-            fontSize: '1.8rem',
-            color: '#f8fafc',
-            pointerEvents: 'none'
-          }} />
-
-          <div>
-            <div style={{ display: 'flex', gap: '2px', color: '#faad14', marginBottom: '12px' }}>
-              {Array.from({ length: fullStars }, (_, i) => (
-                <i key={`f-${i}`} className="pi pi-star-fill" />
-              ))}
-              {hasHalfStar && <i className="pi pi-star-fill" style={{ clipPath: 'inset(0 50% 0 0)' }} />}
-              {Array.from({ length: 5 - Math.ceil(t.rating) }, (_, i) => (
-                <i key={`e-${i}`} className="pi pi-star" style={{ color: '#e2e8f0' }} />
-              ))}
-            </div>
-
-            <p style={{
-              fontSize: '14px',
-              lineHeight: '1.6',
-              color: '#475569',
-              fontStyle: 'italic',
-              margin: '0 0 16px 0',
-              wordBreak: 'break-word',
-              display: '-webkit-box',
-              WebkitLineClamp: 4,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden'
-            }}>
-              "{t.text}"
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', borderTop: '1px solid #f8fafc', paddingTop: '12px', marginTop: 'auto' }}>
-            <img
-              src={t.avatar}
-              alt={t.name}
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '50%',
-                objectFit: 'cover',
-                border: '2px solid #f1f5f9'
-              }}
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y';
-              }}
-            />
-            <div>
-              <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#1f2937' }}>
-                {t.name}
-              </h4>
-              <span style={{ fontSize: '11px', color: '#64748b' }}>
-                {t.role}
-              </span>
-            </div>
-          </div>
-        </Card>
-      </div>
-    );
-  };
+  const [page, setPage] = useState<number>(0);
+  const totalPages = 2;
+  const visibleItems = testimonialsList.slice(page * 3, page * 3 + 3);
 
   return (
-    <div style={{ width: '100%', margin: '0 auto' }}>
-      <style>
-        {`
-          .testimonial-carousel .p-carousel-indicators {
-            padding: 0;
-            margin-top: 1.5rem;
-            display: none !important;
-          }
-          .testimonial-carousel .p-carousel-indicator.p-highlight button {
-            background-color: #52c41a !important;
-          }
-          .testimonial-carousel .p-link:focus {
-            box-shadow: none !important;
-          }
-        `}
-      </style>
+    <div style={{ width: '100%' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          gap: 'var(--space-300)',
+          flexWrap: 'wrap',
+          marginBottom: 'var(--space-500)',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-75)', maxWidth: '640px' }}>
+          <span
+            className="caption-3"
+            style={{ color: 'var(--brand-active)', letterSpacing: '0.08em', textTransform: 'uppercase' }}
+          >
+            Diner feedback
+          </span>
+          <h2 className="heading-2" style={{ margin: 0, color: 'var(--text-primary)' }}>
+            Notes from regular tables
+          </h2>
+        </div>
 
-      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-        <h2 className="section-title" style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-          Loved By Foodies
-        </h2>
-        <span style={{ fontSize: '14px', color: '#64748b', display: 'block', marginTop: '6px' }}>
-          Hear what our regular clients and food critics say about their dining experiences
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-100)' }}>
+          <button
+            type="button"
+            className="th-icon-btn"
+            style={{ border: '1px solid var(--rule-strong)' }}
+            aria-label="Previous diner quotes"
+            onClick={() => setPage((p) => (p === 0 ? totalPages - 1 : p - 1))}
+          >
+            <ArrowLeft size={16} weight="regular" />
+          </button>
+          <span className="caption-2" style={{ color: 'var(--text-secondary)', minWidth: '40px', textAlign: 'center' }}>
+            {page + 1} / {totalPages}
+          </span>
+          <button
+            type="button"
+            className="th-icon-btn"
+            style={{ border: '1px solid var(--rule-strong)' }}
+            aria-label="Next diner quotes"
+            onClick={() => setPage((p) => (p + 1) % totalPages)}
+          >
+            <ArrowRight size={16} weight="regular" />
+          </button>
+        </div>
       </div>
 
-      <Carousel
-        value={testimonialsList}
-        itemTemplate={testimonialTemplate}
-        numVisible={4}
-        numScroll={1}
-        responsiveOptions={responsiveOptions}
-        circular
-        autoplayInterval={4000}
-        showNavigators={false}
-        showIndicators={false}
-        className="testimonial-carousel"
-        style={{ marginTop: '1rem' }}
-      />
+      <div className="th-quotes-grid">
+        {visibleItems.map((t) => {
+          const fullStars = Math.floor(t.rating);
+          const hasHalf = t.rating % 1 !== 0;
+
+          return (
+            <article key={t.id} className="th-quote-card">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-200)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-25)', color: '#d97706' }}
+                    aria-label={`Rated ${t.rating} out of 5 stars`}
+                  >
+                    {Array.from({ length: fullStars }, (_, i) => (
+                      <Star key={`f-${i}`} size={16} weight="fill" aria-hidden="true" />
+                    ))}
+                    {hasHalf && <Star size={16} weight="duotone" aria-hidden="true" />}
+                    {Array.from({ length: 5 - Math.ceil(t.rating) }, (_, i) => (
+                      <Star key={`e-${i}`} size={16} weight="regular" color="#d1d5db" aria-hidden="true" />
+                    ))}
+                  </div>
+                  <Quotes size={22} weight="regular" color="#d4d4d8" aria-hidden="true" />
+                </div>
+
+                <p className="title-1" style={{ margin: 0, color: 'var(--text-primary)', fontWeight: 400 }}>
+                  {t.text}
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-100)' }}>
+                <img
+                  src={t.avatar}
+                  alt={`${t.name}, ${t.role}`}
+                  width={44}
+                  height={44}
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '9999px',
+                    objectFit: 'cover',
+                    display: 'block',
+                  }}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = '/logo.png';
+                  }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span className="body-1" style={{ color: 'var(--text-primary)' }}>
+                    {t.name}
+                  </span>
+                  <span className="caption-2" style={{ color: 'var(--text-tertiary)' }}>
+                    {t.role}
+                  </span>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 };

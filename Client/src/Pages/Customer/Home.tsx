@@ -1,16 +1,22 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState, useEffect, FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { Button } from 'primereact/button';
-import { InputText } from 'primereact/inputtext';
-import { Carousel } from 'primereact/carousel';
-import { Tag } from 'primereact/tag';
-import customStyles from "../../styles/Styles";
+import {
+  ArrowLeft,
+  ArrowRight,
+  MagnifyingGlass,
+  X,
+  CaretDown,
+  WarningCircle,
+  Star,
+} from '@phosphor-icons/react';
+import customStyles from '../../styles/Styles';
 import Testimonials from '../../Components/Testimonials';
 import ProductSelection from '../../Components/ProductSelection';
 import FeaturedProducts from '../../Components/FeaturedProducts';
 import FeaturedRestaurants from '../../Components/FeaturedRestaurants';
-import { HomeSkeleton } from '../../Components/Skeletons/PageSkeletons';
+import ScrollReveal from '../../Components/ScrollReveal';
+import { Skel, SkelLines } from '../../Components/Skeletons/SkeletonPrimitives';
 
 interface Product {
   _id: string;
@@ -24,89 +30,162 @@ interface Product {
   discountPrice?: number;
 }
 
-interface OfferBanner {
-  _id: string;
-  title: string;
-  subtitle: string;
-  image: string;
-  linkCategory: string;
-  discountText: string;
-  isActive: boolean;
-}
-
-const bubbleCategories = [
-  { name: 'Biryani', value: 'NonVeg', image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=150&auto=format&fit=crop&q=80' },
-  { name: 'Burgers', value: 'Burgers', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=150&auto=format&fit=crop&q=80' },
-  { name: 'Pizzas', value: 'Pizzas', image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=150&auto=format&fit=crop&q=80' },
-  { name: 'Pure Veg', value: 'Veg', image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=150&auto=format&fit=crop&q=80' },
-  { name: 'Desserts', value: 'Desserts', image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=150&auto=format&fit=crop&q=80' },
-  { name: 'Sweets', value: 'Sweets', image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=150&auto=format&fit=crop&q=80' },
-  { name: 'Ice Cream', value: 'IceCream', image: 'https://images.unsplash.com/photo-1576506295286-5cda18df43e7?w=150&auto=format&fit=crop&q=80' },
-  { name: 'Juices', value: 'Fruit Juice', image: 'https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?w=150&auto=format&fit=crop&q=80' }
+const heroSlides = [
+  { label: 'Biryani', category: 'NonVeg', image: '/biryani_banner.png', alt: 'Slow cooked aromatic spiced biryani served warm in a deep bowl' },
+  { label: 'Pizzas', category: 'Pizzas', image: '/pizzas_banner.png', alt: 'Hand stretched woodfired pizza fresh from the stone oven' },
+  { label: 'Burgers', category: 'Burgers', image: '/burgers_banner.png', alt: 'Craft pressed burger on a toasted brioche bun with house sauce' },
+  { label: 'Pure veg', category: 'Veg', image: '/veg_banner.png', alt: 'Fresh pure vegetarian harvest bowl with crisp greens and herbs' },
+  { label: 'Desserts', category: 'Desserts', image: '/desserts_banner.png', alt: 'Rich chocolate dessert plated for evening delivery' },
 ];
 
-const defaultBanners: OfferBanner[] = [
+const spotlightSlides = [
   {
-    _id: 'default-biryani',
-    title: 'Royal Biryani Feast',
-    subtitle: 'Experience the rich, authentic flavors of slow-cooked gourmet biryanis.',
-    image: '/biryani_banner.png',
-    linkCategory: 'NonVeg',
-    discountText: 'ROYALBIRYANI',
-    isActive: true
-  },
-  {
-    _id: 'default-burger',
-    title: 'Gourmet Craft Burgers',
-    subtitle: 'Juicy hand-pressed patties, toasted brioche buns, and house-made sauces.',
-    image: '/burgers_banner.png',
-    linkCategory: 'Burgers',
-    discountText: 'BURGERCRUSH',
-    isActive: true
-  },
-  {
-    _id: 'default-pizza',
-    title: 'Woodfired Artisanal Pizzas',
-    subtitle: 'Hand-stretched dough baked to perfection in traditional stone ovens.',
+    id: 'spotlight-kitchens',
+    eyebrow: 'Local kitchens · Fresh daily',
+    lineOne: 'Filter dishes by',
+    lineTwo: 'diet and kitchen',
+    description: 'Separate vegetarian and non vegetarian choices in one click, compare dish details side by side, and inspect ingredient lists before adding to cart.',
     image: '/pizzas_banner.png',
-    linkCategory: 'Pizzas',
-    discountText: 'PIZZALOVE',
-    isActive: true
+    alt: 'Stone baked woodfired pizza topped with fresh basil and melted cheese',
+    primaryLabel: 'Explore the full menu',
+    primaryTo: '/user/menu-items',
+    secondaryLabel: 'Browse pure veg',
+    secondaryCategory: 'Veg',
   },
   {
-    _id: 'default-desserts',
-    title: 'Sweet Tooth Delights',
-    subtitle: 'Indulge in premium molten cakes, artisanal gelatos, and traditional sweets.',
+    id: 'spotlight-tastybot',
+    eyebrow: 'TastyBot assistant',
+    lineOne: 'Ask for picks,',
+    lineTwo: 'combos and offers',
+    description: 'Our built in dining assistant reads the live menu, combo bundles, and active coupons so you can decide what to order in seconds.',
     image: '/desserts_banner.png',
-    linkCategory: 'Desserts',
-    discountText: 'SWEETCAKE',
-    isActive: true
+    alt: 'Warm dark chocolate molten lava cake with vanilla bean gelato',
+    primaryLabel: 'View combo deals',
+    primaryTo: '/user/combodeals',
+    secondaryLabel: 'See active offers',
+    secondaryTo: '/user/dealsdiscount',
   },
   {
-    _id: 'default-veg',
-    title: 'Fresh Garden Harvest',
-    subtitle: 'Nutrient-dense, organic green bowls and pure vegetarian specialties.',
-    image: '/veg_banner.png',
-    linkCategory: 'Veg',
-    discountText: 'HEALTHYVEG',
-    isActive: true
-  }
+    id: 'spotlight-tracking',
+    eyebrow: 'Real time fulfillment',
+    lineOne: 'Follow every order',
+    lineTwo: 'to your doorstep',
+    description: 'Watch live status updates from Accepted and Preparing to Pickup and Delivered, and download itemized PDF invoices from your orders page.',
+    image: '/biryani_banner.png',
+    alt: 'Authentic royal Hyderabadi dum biryani steaming in a clay handi pot',
+    primaryLabel: 'Order your meal',
+    primaryTo: '/user/menu-items',
+    secondaryLabel: 'Browse biryani',
+    secondaryCategory: 'NonVeg',
+  },
+];
+
+const categoryTabs = [
+  { name: 'All dishes', value: '' },
+  { name: 'Biryani', value: 'NonVeg' },
+  { name: 'Burgers', value: 'Burgers' },
+  { name: 'Pizzas', value: 'Pizzas' },
+  { name: 'Pure veg', value: 'Veg' },
+  { name: 'Desserts', value: 'Desserts' },
+  { name: 'Sweets', value: 'Sweets' },
+  { name: 'Ice cream', value: 'IceCream' },
+  { name: 'Juices', value: 'Fruit Juice' },
+];
+
+const standards = [
+  {
+    num: '01',
+    title: 'Every ingredient disclosed upfront',
+    detail: 'Read calorie figures, allergen notices, and complete ingredient tags on each dish before anything enters your cart.',
+  },
+  {
+    num: '02',
+    title: 'Live progress from stove to doorstep',
+    detail: 'Follow every order across Accepted, Preparing, Pickup, Out for Delivery, and Delivered directly from your orders page.',
+  },
+  {
+    num: '03',
+    title: 'Flexible checkout without friction',
+    detail: 'Pay via Razorpay for cards, UPI, and NetBanking, or redeem wallet balance, gift cards, promo codes, and cash on delivery.',
+  },
+  {
+    num: '04',
+    title: 'Built in dining assistant, TastyBot',
+    detail: 'Ask for spice recommendations, active coupon details, or combo meal suggestions anytime while choosing tonight’s meal.',
+  },
+];
+
+const steps = [
+  {
+    num: '01',
+    title: 'Browse by craving or kitchen',
+    detail: 'Move straight between biryani, woodfired pizzas, burgers, pure veg bowls, desserts, and partner kitchens.',
+  },
+  {
+    num: '02',
+    title: 'Review details and check out',
+    detail: 'Inspect ingredients and calories, apply coupons or gift cards, and pay online or on arrival.',
+  },
+  {
+    num: '03',
+    title: 'Track delivery and save receipts',
+    detail: 'Watch live status transitions and download itemized PDF tax invoices straight from your order history.',
+  },
+];
+
+const faqItems = [
+  {
+    question: 'How do I place an order on TastyHub?',
+    answer: 'Browse the menu, open any dish to review calories and ingredients, add items to your cart, confirm your delivery address, and complete payment online or with cash on delivery.',
+  },
+  {
+    question: 'What are TastyHub delivery hours?',
+    answer: 'We deliver from 9:00 AM to 11:00 PM, seven days a week. Peak lunch and dinner periods may take slightly longer depending on kitchen demand.',
+  },
+  {
+    question: 'How long does delivery usually take?',
+    answer: 'Standard delivery typically takes 30 to 45 minutes depending on your location, weather conditions, and current order volume.',
+  },
+  {
+    question: 'Can I track my order after checkout?',
+    answer: 'Yes. Your orders page shows a live progress timeline across Accepted, Preparing, Pickup, Out for Delivery, and Delivered, plus downloadable PDF tax invoices.',
+  },
+  {
+    question: 'Which payment methods are accepted?',
+    answer: 'TastyHub accepts credit and debit cards, UPI, and NetBanking via Razorpay, along with cash on delivery for eligible orders, in app wallet balance, gift cards, and promo coupons.',
+  },
+  {
+    question: 'Are vegetarian options and nutrition details listed?',
+    answer: 'Yes. Pure veg kitchens and dishes carry clear veg tags, and dish detail views list calories, allergen notices, and ingredient breakdowns.',
+  },
+  {
+    question: 'How do order cancellations and refunds work?',
+    answer: 'Pending orders can be cancelled directly from your orders page with refunds returned to your TastyHub wallet or original payment method.',
+  },
+  {
+    question: 'Are delivery charges shown before I pay?',
+    answer: 'Yes. Your cart and checkout summary calculate any delivery fee before payment and display progress toward the current free delivery order threshold.',
+  },
 ];
 
 export default function Homepage() {
+  const [heroIndex, setHeroIndex] = useState<number>(0);
+  const [spotlightIndex, setSpotlightIndex] = useState<number>(0);
   const [products, setProducts] = useState<Product[]>([]);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Product[]>([]);
   const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
-  const [banners, setBanners] = useState<OfferBanner[]>(defaultBanners);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchFeedback, setSearchFeedback] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [productsPerPage] = useState<number>(12);
   const [categoryDiscounts, setCategoryDiscounts] = useState<{ [key: string]: number }>({});
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [reloadTick, setReloadTick] = useState<number>(0);
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -118,6 +197,20 @@ export default function Homepage() {
     }
     return newArray;
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHeroIndex((prev) => (prev + 1) % heroSlides.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSpotlightIndex((prev) => (prev + 1) % spotlightSlides.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const styleElement = document.createElement('style');
@@ -148,12 +241,11 @@ export default function Homepage() {
     const fetchHomeData = async () => {
       try {
         setLoading(true);
-        const [prodRes, bannerRes] = await Promise.all([
-          axios.get(`${backendUrl}/api/products/getallproducts`),
-          axios.get(`${backendUrl}/api/offers`)
-        ]);
+        setError(null);
 
-        const data = prodRes.data.data;
+        const prodRes = await axios.get(`${backendUrl}/api/products/getallproducts`);
+
+        const data = prodRes.data?.data || [];
         const typedProducts: Product[] = data.map((item: any) => ({
           _id: item._id,
           name: item.title,
@@ -163,51 +255,44 @@ export default function Homepage() {
           category: item.category || 'Uncategorized',
           rating: item.rating ? item.rating : { rate: 0, count: 0 },
           discountPercentage: item.discountPercentage || 0,
-          discountPrice: item.discountPrice || item.price
+          discountPrice: item.discountPrice || item.price,
         }));
 
         setProducts(typedProducts);
         const shuffledProducts = shuffleArray<Product>(typedProducts);
         setFeaturedProducts(shuffledProducts.slice(0, 8));
-        setSelectedProducts(shuffleArray<Product>([...shuffledProducts]).slice(0, productsPerPage));
+        setSelectedProducts(shuffledProducts.slice(0, productsPerPage));
 
-        const uniqueCategories = [...new Set(typedProducts.map(product => product.category))];
+        const uniqueCategories = [...new Set(typedProducts.map((product) => product.category))];
         const discounts: { [key: string]: number } = {};
-        uniqueCategories.forEach(category => {
+        uniqueCategories.forEach((category) => {
           discounts[category] = 0;
         });
         setCategoryDiscounts(discounts);
-
-        if (bannerRes.data.success) {
-          const activeBanners = (bannerRes.data.data || []).filter((b: OfferBanner) => b.isActive);
-          setBanners(activeBanners.length > 0 ? activeBanners : defaultBanners);
-        } else {
-          setBanners(defaultBanners);
-        }
-
-        setLoading(false);
-      } catch (err) {
-        console.error(err);
-        setError('Failed to load gourmet catalogs. Please try again later.');
+      } catch {
+        setError('Unable to load the live menu right now. Retry below or open the full menu page.');
+      } finally {
         setLoading(false);
       }
     };
 
     fetchHomeData();
-  }, [productsPerPage, backendUrl]);
+  }, [productsPerPage, backendUrl, reloadTick]);
 
   useEffect(() => {
     let results = [...products];
 
     if (selectedCategory) {
-      results = results.filter(product => product.category === selectedCategory);
+      results = results.filter((product) => product.category === selectedCategory);
     }
 
     if (searchQuery) {
-      results = results.filter(product =>
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.category.toLowerCase().includes(searchQuery.toLowerCase())
+      const lowered = searchQuery.toLowerCase();
+      results = results.filter(
+        (product) =>
+          product.name.toLowerCase().includes(lowered) ||
+          product.description.toLowerCase().includes(lowered) ||
+          product.category.toLowerCase().includes(lowered)
       );
     }
 
@@ -226,22 +311,6 @@ export default function Homepage() {
     }
   }, [currentPage, filteredProducts, products, productsPerPage, selectedCategory, searchQuery]);
 
-  const handleCategoryClick = (category: string) => {
-    setSelectedCategory(category);
-    scrollToSelection();
-  };
-
-  const resetCategoryFilter = () => {
-    setSelectedCategory(null);
-    setSearchQuery('');
-    setCurrentPage(1);
-  };
-
-  const paginate = (pageNumber: number) => {
-    setCurrentPage(pageNumber);
-    scrollToSelection();
-  };
-
   const scrollToSelection = () => {
     setTimeout(() => {
       const element = document.getElementById('our-selection-section');
@@ -251,348 +320,592 @@ export default function Homepage() {
     }, 100);
   };
 
-  const handleSearchSubmit = (value: string) => {
-    setSearchQuery(value);
+  const handleCategoryClick = (category: string) => {
+    setSelectedCategory(category || null);
+    setSearchFeedback(null);
+    scrollToSelection();
+  };
+
+  const resetCategoryFilter = () => {
+    setSelectedCategory(null);
+    setSearchQuery('');
+    setSearchFeedback(null);
+    setCurrentPage(1);
+  };
+
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+    scrollToSelection();
+  };
+
+  const handleSearchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) {
+      setSearchFeedback('Enter a dish name, cuisine, or keyword to filter the menu.');
+      return;
+    }
+    setSearchFeedback(null);
     scrollToSelection();
   };
 
   const calculateDiscountedPrice = (originalPrice: number, category: string) => {
     const discountPercentage = categoryDiscounts[category];
     if (!discountPercentage) return originalPrice;
-    return originalPrice - (originalPrice * (discountPercentage / 100));
+    return originalPrice - originalPrice * (discountPercentage / 100);
   };
 
   const renderStarRating = (rating: number) => {
     const safeRating = Math.min(5, Math.max(0, rating || 0));
     const fullStars = Math.floor(safeRating);
-    const hasHalfStar = (safeRating % 1) >= 0.5;
 
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '2px', color: '#faad14', marginBottom: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-25)', color: '#d97706', marginBottom: 'var(--space-75)' }}>
         {Array.from({ length: fullStars }, (_, i) => (
-          <i key={`full-${i}`} className="pi pi-star-fill" />
+          <Star key={`full-${i}`} size={14} weight="fill" aria-hidden="true" />
         ))}
-        {hasHalfStar && <i className="pi pi-star-fill" style={{ clipPath: 'inset(0 50% 0 0)' }} />}
-        {Array.from({ length: 5 - Math.ceil(safeRating) }, (_, i) => (
-          <i key={`empty-${i}`} className="pi pi-star" style={{ color: '#d9d9d9' }} />
+        {Array.from({ length: 5 - fullStars }, (_, i) => (
+          <Star key={`empty-${i}`} size={14} weight="regular" color="#d1d5db" aria-hidden="true" />
         ))}
-        <span style={{ color: '#8c8c8c', marginLeft: '4px', fontSize: '12px' }}>({safeRating.toFixed(1)})</span>
+        <span className="caption-5" style={{ color: 'var(--text-tertiary)', marginLeft: 'var(--space-50)' }}>
+          {safeRating.toFixed(1)}
+        </span>
       </div>
     );
   };
 
-  const bannerTemplate = (banner: OfferBanner) => {
-    return (
-      <div 
-        onClick={() => handleCategoryClick(banner.linkCategory)}
-        style={{
-          backgroundImage: `linear-gradient(to right, rgba(11, 26, 17, 0.95), rgba(28, 54, 34, 0.4)), url(${banner.image})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          borderRadius: '24px',
-          height: '380px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          padding: '3rem',
-          color: 'white',
-          cursor: 'pointer',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.08)'
-        }}
-      >
-        <div style={{ maxWidth: '600px' }}>
-          <Tag value={`PROMO CODE: ${banner.discountText}`} severity="success" style={{ marginBottom: '1rem', fontWeight: 'bold' }} />
-          <h2 style={{ fontSize: '2.5rem', fontWeight: 800, margin: '0 0 0.5rem 0', lineHeight: '1.2', color: 'white' }}>{banner.title}</h2>
-          <p style={{ fontSize: '1.1rem', color: '#bfbfbf', margin: '0 0 1.5rem 0' }}>{banner.subtitle}</p>
-          <Button label="Order Now" icon="pi pi-shopping-bag" className="p-button-success" style={{ background: '#52c41a', borderColor: '#52c41a', borderRadius: '8px', padding: '10px 20px', fontWeight: 600 }} />
-        </div>
-      </div>
-    );
-  };
-
-  if (loading) {
-    return <HomeSkeleton />;
-  }
-
-  if (error) {
-    return (
-      <div style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: 9999,
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
-        fontFamily: 'Inter, sans-serif',
-        padding: '2rem',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{
-          maxWidth: '500px',
-          width: '100%',
-          backgroundColor: '#ffffff',
-          borderRadius: '24px',
-          padding: '3rem 2rem',
-          textAlign: 'center',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-          border: '1px solid #e2e8f0',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '1.5rem'
-        }}>
-          <div style={{
-            position: 'relative',
-            width: '90px',
-            height: '90px',
-            borderRadius: '50%',
-            backgroundColor: '#fef2f2',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            boxShadow: '0 0 30px rgba(239, 68, 68, 0.15)',
-            border: '2px solid #fee2e2',
-            animation: 'pulse 2s infinite ease-in-out'
-          }}>
-            <style>{`
-              @keyframes pulse {
-                0% { transform: scale(1); box-shadow: 0 0 30px rgba(239, 68, 68, 0.15); }
-                50% { transform: scale(1.05); box-shadow: 0 0 40px rgba(239, 68, 68, 0.3); }
-                100% { transform: scale(1); box-shadow: 0 0 30px rgba(239, 68, 68, 0.15); }
-              }
-            `}</style>
-            <i className="pi pi-server" style={{ fontSize: '3rem', color: '#ef4444' }} />
-            <div style={{
-              position: 'absolute',
-              bottom: '5px',
-              right: '5px',
-              backgroundColor: '#ef4444',
-              borderRadius: '50%',
-              width: '24px',
-              height: '24px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px solid #ffffff'
-            }}>
-              <i className="pi pi-exclamation-triangle" style={{ fontSize: '0.8rem', color: '#ffffff' }} />
-            </div>
-          </div>
-
-          <div>
-            <h2 style={{ margin: '0 0 0.5rem 0', fontWeight: 800, fontSize: '1.75rem', color: '#1e293b' }}>
-              Connection Interrupted
-            </h2>
-            <p style={{ margin: 0, color: '#64748b', fontSize: '0.95rem', lineHeight: '1.5' }}>
-              We're having trouble connecting to our kitchens. This could be due to server maintenance or network disruption.
-            </p>
-          </div>
-
-          <div style={{
-            width: '100%',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '12px',
-            padding: '1rem',
-            textAlign: 'left'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <i className="pi pi-code" style={{ color: '#64748b', fontSize: '0.9rem' }} />
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Technical Details
-              </span>
-            </div>
-            <div style={{
-              fontFamily: 'monospace',
-              fontSize: '0.82rem',
-              color: '#ef4444',
-              wordBreak: 'break-all',
-              maxHeight: '80px',
-              overflowY: 'auto',
-              lineHeight: '1.4'
-            }}>
-              {error}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '1rem', width: '100%', marginTop: '0.5rem' }}>
-            <Button
-              label="Go to Home"
-              icon="pi pi-home"
-              severity="secondary"
-              outlined
-              onClick={() => window.location.href = '/'}
-              style={{ flex: 1, borderRadius: '12px', padding: '0.75rem', fontWeight: 600 }}
-            />
-            <Button
-              label="Retry Connection"
-              icon="pi pi-refresh"
-              severity="success"
-              onClick={() => window.location.reload()}
-              style={{ flex: 1, borderRadius: '12px', padding: '0.75rem', fontWeight: 600, backgroundColor: '#22c55e', border: 'none', color: '#ffffff' }}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const hasCatalogResults = selectedProducts.length > 0;
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: 'transparent', position: 'relative', overflow: 'hidden' }}>
+    <div className="th-page-shell">
       
-      {banners.length > 0 && (
-        <div style={{ marginBottom: '3rem' }}>
-          <Carousel 
-            value={banners} 
-            itemTemplate={bannerTemplate} 
-            numVisible={1} 
-            numScroll={1} 
-            circular 
-            autoplayInterval={5000} 
-            showNavigators={false}
-            showIndicators={false}
+      <section className="th-hero-cinematic" aria-labelledby="hero-heading">
+        {heroSlides.map((slide, idx) => (
+          <img
+            key={slide.label}
+            src={slide.image}
+            alt={slide.alt}
+            className={`th-hero-photo ${heroIndex === idx ? 'is-active' : ''}`}
           />
-        </div>
-      )}
+        ))}
+        <div className="th-cinematic-scrim-left" aria-hidden="true" />
 
-      {banners.length === 0 && (
-        <div style={{
-          background: 'linear-gradient(135deg, #0b1a11 0%, #1c3622 100%)',
-          borderRadius: '24px',
-          padding: '4rem 2rem',
-          textAlign: 'center',
-          color: 'white',
-          position: 'relative',
-          overflow: 'hidden',
-          marginBottom: '3rem',
-          boxShadow: '0 12px 30px rgba(0, 0, 0, 0.08)'
-        }}>
-          <div style={{ position: 'relative', zIndex: 1, maxWidth: '800px', margin: '0 auto' }}>
-            <Tag value="GOURMET PARTNER" severity="success" style={{ marginBottom: '1rem', borderRadius: '20px' }} />
-            <h1 style={{ color: 'white', fontSize: '3.2rem', fontWeight: 800, margin: '16px 0', letterSpacing: '-1px' }}>
-              Craving Delicious Food?
-            </h1>
-            <p style={{ color: '#bfbfbf', fontSize: '1.2rem', marginBottom: '32px' }}>
-              Order thalis, street food, custom burgers, woodfired pizzas, and gourmet desserts from top local kitchens.
-            </p>
+        <div className="th-hero-cinematic-content">
+          <div className="th-cinematic-eyebrow caption-3">
+            <span className="th-cinematic-eyebrow-rule" aria-hidden="true" />
+            <span>Nellore kitchens · Daily delivery</span>
+          </div>
+
+          <h1 id="hero-heading" className="heading-1" style={{ margin: 0, color: '#ffffff' }}>
+            <span style={{ display: 'block' }}>Fresh local meals</span>
+            <span className="th-cinematic-accent-text" style={{ display: 'block' }}>
+              without the guesswork
+            </span>
+          </h1>
+
+          <p className="title-2" style={{ margin: 0, color: '#e5e7eb', fontWeight: 400, maxWidth: '560px' }}>
+            Order biryani, woodfired pizzas, craft burgers, pure veg bowls, and desserts from local kitchens with clear ingredient tags and live delivery tracking.
+          </p>
+
+          <div className="th-cinematic-actions">
+            <Link to="/user/menu-items" className="th-pill-primary button-md">
+              Order your meal
+              <ArrowRight size={18} weight="regular" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="th-hero-cinematic-meta" aria-label="Service highlights">
+            <div>
+              <div className="title-2" style={{ color: '#ffffff', fontWeight: 600 }}>
+                30 to 45 min
+              </div>
+              <div className="caption-2" style={{ color: '#d1d5db' }}>
+                Standard delivery window
+              </div>
+            </div>
+            <div>
+              <div className="title-2" style={{ color: '#ffffff', fontWeight: 600 }}>
+                9 AM to 11 PM
+              </div>
+              <div className="caption-2" style={{ color: '#d1d5db' }}>
+                Open seven days a week
+              </div>
+            </div>
+            <div>
+              <div className="title-2" style={{ color: '#ffffff', fontWeight: 600 }}>
+                Live timeline
+              </div>
+              <div className="caption-2" style={{ color: '#d1d5db' }}>
+                From stove to doorstep
+              </div>
+            </div>
           </div>
         </div>
-      )}
 
-      <div style={{ 
-        backgroundColor: '#ffffff', 
-        borderRadius: '16px', 
-        padding: '24px', 
-        border: '1px solid #e2e8f0', 
-        boxShadow: '0 4px 12px rgba(0,0,0,0.02)',
-        marginBottom: '3rem',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '12px'
-      }}>
-        <h3 style={{ margin: 0, fontWeight: 700, fontSize: '1.2rem', color: '#0f172a' }}>What are you craving today?</h3>
-        <div className="p-inputgroup" style={{ maxWidth: '600px', boxShadow: '0 4px 12px rgba(0,0,0,0.04)' }}>
-          <InputText 
-            placeholder="Search pizza, pasta, biryani, burgers..." 
-            value={searchQuery} 
-            onChange={(e) => setSearchQuery(e.target.value)} 
-            onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit(searchQuery)}
-            style={{ padding: '10px 16px', borderTopLeftRadius: '8px', borderBottomLeftRadius: '8px' }}
-          />
-          <Button 
-            icon="pi pi-search" 
-            label="Search" 
-            className="p-button-success" 
-            style={{ background: '#52c41a', borderColor: '#52c41a', borderTopRightRadius: '8px', borderBottomRightRadius: '8px' }}
-            onClick={() => handleSearchSubmit(searchQuery)}
-          />
-        </div>
-      </div>
-
-      <div style={{ marginBottom: '3rem' }}>
-        <h3 style={{ fontWeight: 700, marginBottom: '1.5rem', letterSpacing: '-0.5px', fontSize: '1.5rem', color: '#0f172a', margin: '0 0 1.5rem 0' }}>
-          What's on your mind?
-        </h3>
-        <div className="bubble-container">
-          {bubbleCategories.map((cat, i) => (
-            <div 
-              key={i} 
-              className={`category-bubble ${selectedCategory === cat.value ? 'active' : ''}`}
-              onClick={() => handleCategoryClick(cat.value)}
-            >
-              <div className="category-bubble-image-wrapper">
-                <img 
-                  src={cat.image} 
-                  alt={cat.name} 
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              </div>
-              <div className="category-bubble-text">{cat.name}</div>
-            </div>
+        <div className="th-hero-dots" role="tablist" aria-label="Select hero slide">
+          {heroSlides.map((slide, idx) => (
+            <button
+              key={slide.label}
+              type="button"
+              role="tab"
+              aria-selected={heroIndex === idx}
+              aria-label={`Show ${slide.label} banner`}
+              className={`th-hero-dot-btn ${heroIndex === idx ? 'is-active' : ''}`}
+              onClick={() => setHeroIndex(idx)}
+            />
           ))}
         </div>
-      </div>
+      </section>
 
-      <FeaturedRestaurants 
-        onSelectCategory={handleCategoryClick} 
-        selectedCategory={selectedCategory} 
-      />
+      
+      <section className="th-band th-band-subtle th-band-gap" aria-labelledby="standards-heading">
+        <div className="th-full-container">
+          <ScrollReveal>
+            <div className="th-split-editorial">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-200)', maxWidth: '520px' }}>
+                <span
+                  className="caption-3"
+                  style={{ color: 'var(--brand-active)', letterSpacing: '0.08em', textTransform: 'uppercase' }}
+                >
+                  Why diners switch
+                </span>
+                <h2 id="standards-heading" className="heading-2" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                  Ordering dinner should feel clear from menu to doorstep
+                </h2>
+                <p className="body-3" style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                  Most delivery apps bury nutrition notes, show vague order statuses, and slow down refunds. TastyHub lays every detail out plainly before you place an order.
+                </p>
+              </div>
 
-      <div style={{ marginBottom: '4rem' }}>
-        <FeaturedProducts
-          featuredProducts={featuredProducts}
-          categoryDiscounts={categoryDiscounts}
-          calculateDiscountedPrice={calculateDiscountedPrice}
-          renderStarRating={renderStarRating}
-        />
-      </div>
+              <div className="th-index-list">
+                {standards.map((item) => (
+                  <div key={item.num} className="th-index-row">
+                    <span className="heading-5 th-index-num">{item.num}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-50)' }}>
+                      <h3 className="heading-6" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                        {item.title}
+                      </h3>
+                      <p className="body-3" style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                        {item.detail}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
 
-      <div id="our-selection-section" style={{ scrollMarginTop: '100px', marginBottom: '4rem' }}>
-        {searchQuery && (
-          <div style={{ 
-            backgroundColor: '#f0fdf4', 
-            border: '1px solid #bbf7d0', 
-            borderRadius: '8px', 
-            padding: '12px 24px', 
-            marginBottom: '20px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}>
-            <span style={{ fontSize: '14px', color: '#166534', fontWeight: 600 }}>
-              Showing results for craving: <strong>"{searchQuery}"</strong> {selectedCategory && `in ${selectedCategory}`}
-            </span>
-            <Button 
-              icon="pi pi-times" 
-              className="p-button-rounded p-button-text p-button-sm" 
-              onClick={resetCategoryFilter}
-              style={{ color: '#166534', width: '30px', height: '30px' }}
-            />
+      
+      <section className="th-band" aria-labelledby="how-it-works-heading">
+        <div className="th-full-container">
+          <ScrollReveal>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-75)', marginBottom: 'var(--space-600)', maxWidth: '640px' }}>
+              <span
+                className="caption-3"
+                style={{ color: 'var(--brand-active)', letterSpacing: '0.08em', textTransform: 'uppercase' }}
+              >
+                How it works
+              </span>
+              <h2 id="how-it-works-heading" className="heading-2" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                Three direct steps to dinner
+              </h2>
+            </div>
+
+            <div className="th-steps-open">
+              {steps.map((step) => (
+                <article key={step.num} className="th-step-item">
+                  <span className="heading-1" style={{ color: 'var(--brand-active)', fontWeight: 400 }}>
+                    {step.num}
+                  </span>
+                  <h3 className="heading-5" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                    {step.title}
+                  </h3>
+                  <p className="body-3" style={{ margin: 0, color: 'var(--text-secondary)', maxWidth: '380px' }}>
+                    {step.detail}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
+
+      
+      <section aria-label="Platform highlights slider" style={{ width: '100%' }}>
+        {(() => {
+          const activeSlide = spotlightSlides[spotlightIndex];
+          return (
+            <div className="th-cinematic-banner" style={{ minHeight: '460px', cursor: 'default' }}>
+              {spotlightSlides.map((slide, idx) => (
+                <img
+                  key={slide.id}
+                  src={slide.image}
+                  alt={slide.alt}
+                  className={`th-hero-photo ${spotlightIndex === idx ? 'is-active' : ''}`}
+                />
+              ))}
+              <div className="th-cinematic-scrim-left" aria-hidden="true" />
+
+              <div className="th-cinematic-content">
+                <div className="th-cinematic-eyebrow caption-3">
+                  <span className="th-cinematic-eyebrow-rule" aria-hidden="true" />
+                  <span>{activeSlide.eyebrow}</span>
+                </div>
+
+                <h2 className="heading-1" style={{ margin: 0, color: '#ffffff' }}>
+                  <span style={{ display: 'block' }}>{activeSlide.lineOne}</span>
+                  <span className="th-cinematic-accent-text" style={{ display: 'block' }}>
+                    {activeSlide.lineTwo}
+                  </span>
+                </h2>
+
+                <p className="body-3" style={{ margin: 0, color: '#e5e7eb', maxWidth: '480px' }}>
+                  {activeSlide.description}
+                </p>
+
+                <div className="th-cinematic-actions">
+                  <Link to={activeSlide.primaryTo} className="th-pill-primary button-sm">
+                    {activeSlide.primaryLabel}
+                    <ArrowRight size={16} weight="regular" aria-hidden="true" />
+                  </Link>
+                  {activeSlide.secondaryTo ? (
+                    <Link to={activeSlide.secondaryTo} className="th-pill-ghost button-sm">
+                      {activeSlide.secondaryLabel}
+                    </Link>
+                  ) : activeSlide.secondaryCategory ? (
+                    <button
+                      type="button"
+                      className="th-pill-ghost button-sm"
+                      onClick={() => handleCategoryClick(activeSlide.secondaryCategory)}
+                    >
+                      {activeSlide.secondaryLabel}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="th-slider-controls">
+                <button
+                  type="button"
+                  className="th-slider-arrow"
+                  aria-label="Previous highlight slide"
+                  onClick={() =>
+                    setSpotlightIndex((prev) =>
+                      prev === 0 ? spotlightSlides.length - 1 : prev - 1
+                    )
+                  }
+                >
+                  <ArrowLeft size={16} weight="regular" />
+                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-75)', padding: '0 var(--space-50)' }}>
+                  {spotlightSlides.map((slide, idx) => (
+                    <button
+                      key={slide.id}
+                      type="button"
+                      aria-label={`Go to slide ${idx + 1}: ${slide.eyebrow}`}
+                      aria-current={spotlightIndex === idx ? 'true' : undefined}
+                      className={`th-hero-dot-btn ${spotlightIndex === idx ? 'is-active' : ''}`}
+                      onClick={() => setSpotlightIndex(idx)}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="th-slider-arrow"
+                  aria-label="Next highlight slide"
+                  onClick={() =>
+                    setSpotlightIndex((prev) => (prev + 1) % spotlightSlides.length)
+                  }
+                >
+                  <ArrowRight size={16} weight="regular" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </section>
+
+      
+      <section className="th-band" aria-labelledby="menu-discovery-heading">
+        <div className="th-full-container" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-600)' }}>
+          <div className="th-search-card">
+            <div className="th-search-card-header">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-75)' }}>
+                <span
+                  className="caption-3"
+                  style={{ color: 'var(--brand-active)', letterSpacing: '0.08em', textTransform: 'uppercase' }}
+                >
+                  Live catalog
+                </span>
+                <h2 id="menu-discovery-heading" className="heading-2" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                  Browse dishes right now
+                </h2>
+                <p className="body-3" style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                  Search by dish name, ingredient, or cuisine, or pick a category below to filter the live menu.
+                </p>
+              </div>
+              <span className="caption-2" style={{ color: 'var(--text-tertiary)' }}>
+                {products.length > 0 ? `${products.length} dishes available` : 'Live kitchen catalog'}
+              </span>
+            </div>
+
+            <form className="th-search-form" onSubmit={handleSearchSubmit} noValidate>
+              <label
+                htmlFor="th-home-search"
+                style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}
+              >
+                Search dishes
+              </label>
+              <MagnifyingGlass size={20} weight="regular" color="#6b7280" style={{ flexShrink: 0 }} aria-hidden="true" />
+              <input
+                id="th-home-search"
+                type="search"
+                className="th-search-input"
+                placeholder="Search biryani, woodfired pizza, craft burgers, desserts"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (searchFeedback) setSearchFeedback(null);
+                }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="th-icon-btn"
+                  aria-label="Clear search query"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSearchFeedback(null);
+                  }}
+                >
+                  <X size={16} weight="regular" />
+                </button>
+              )}
+              <button type="submit" className="th-pill-primary button-sm">
+                Search dishes
+                <ArrowRight size={16} weight="regular" aria-hidden="true" />
+              </button>
+            </form>
+
+            {searchFeedback && (
+              <p className="caption-2" role="alert" style={{ margin: 0, color: 'var(--danger)' }}>
+                {searchFeedback}
+              </p>
+            )}
+
+            <div className="th-category-tabs" role="tablist" aria-label="Filter dishes by category">
+              {categoryTabs.map((tab) => {
+                const isActive = (tab.value === '' && !selectedCategory) || selectedCategory === tab.value;
+                return (
+                  <button
+                    key={tab.name}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`th-cat-tab caption-1 ${isActive ? 'is-active' : ''}`}
+                    onClick={() => handleCategoryClick(tab.value)}
+                  >
+                    {tab.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
-        
-        <ProductSelection
-          selectedProducts={selectedProducts}
-          selectedCategory={selectedCategory}
-          resetCategoryFilter={resetCategoryFilter}
-          categoryDiscounts={categoryDiscounts}
-          currentPage={currentPage}
-          paginate={paginate}
-          filteredProducts={filteredProducts}
-          productsPerPage={productsPerPage}
-        />
-      </div>
 
+          {loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-300)' }} aria-busy="true" aria-label="Loading live menu">
+              <div className="th-steps-open">
+                {[0, 1, 2].map((idx) => (
+                  <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-200)' }}>
+                    <Skel width="100%" height={200} radius={6} />
+                    <SkelLines count={2} />
+                    <Skel width="40%" height={20} radius={4} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : error ? (
+            <div className="th-state-open" role="alert">
+              <WarningCircle size={28} weight="regular" color="#dc2626" aria-hidden="true" />
+              <h3 className="heading-5" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                Live menu unavailable
+              </h3>
+              <p className="body-3" style={{ margin: 0, color: 'var(--text-secondary)', maxWidth: '520px' }}>
+                {error}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-100)', justifyContent: 'center', marginTop: 'var(--space-75)' }}>
+                <button
+                  type="button"
+                  className="th-btn-secondary button-sm"
+                  onClick={() => setReloadTick((n) => n + 1)}
+                >
+                  Retry loading
+                </button>
+                <Link to="/user/menu-items" className="th-btn-primary button-sm">
+                  Open menu page
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              <FeaturedRestaurants
+                onSelectCategory={handleCategoryClick}
+                selectedCategory={selectedCategory}
+              />
 
-      <div style={{ marginBottom: '4rem' }}>
-        <Testimonials />
-      </div>
+              {featuredProducts.length > 0 && (
+                <FeaturedProducts
+                  featuredProducts={featuredProducts}
+                  categoryDiscounts={categoryDiscounts}
+                  calculateDiscountedPrice={calculateDiscountedPrice}
+                  renderStarRating={renderStarRating}
+                />
+              )}
 
+              <div id="our-selection-section" style={{ scrollMarginTop: '100px' }}>
+                {(searchQuery || selectedCategory) && (
+                  <div
+                    style={{
+                      padding: 'var(--space-100) 0',
+                      marginBottom: 'var(--space-200)',
+                      borderBottom: '1px solid var(--border-accent)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 'var(--space-100)',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span className="body-2" style={{ color: 'var(--brand-active)' }}>
+                      Showing results
+                      {searchQuery ? ` for "${searchQuery}"` : ''}
+                      {selectedCategory ? ` in ${selectedCategory}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="th-btn-secondary button-sm"
+                      onClick={resetCategoryFilter}
+                      aria-label="Clear active menu filter"
+                    >
+                      <X size={14} weight="regular" aria-hidden="true" />
+                      Clear filter
+                    </button>
+                  </div>
+                )}
+
+                {hasCatalogResults ? (
+                  <ProductSelection
+                    selectedProducts={selectedProducts}
+                    selectedCategory={selectedCategory}
+                    resetCategoryFilter={resetCategoryFilter}
+                    categoryDiscounts={categoryDiscounts}
+                    currentPage={currentPage}
+                    paginate={paginate}
+                    filteredProducts={filteredProducts}
+                    productsPerPage={productsPerPage}
+                  />
+                ) : (
+                  <div className="th-state-open">
+                    <MagnifyingGlass size={28} weight="regular" color="#6b7280" aria-hidden="true" />
+                    <h3 className="heading-5" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                      No dishes matched your filter
+                    </h3>
+                    <p className="body-3" style={{ margin: 0, color: 'var(--text-secondary)', maxWidth: '480px' }}>
+                      Reset your search or category selection to see every available dish from local kitchens.
+                    </p>
+                    <button
+                      type="button"
+                      className="th-btn-primary button-sm"
+                      onClick={resetCategoryFilter}
+                    >
+                      Show all dishes
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      
+      <section className="th-band th-band-subtle th-band-gap" aria-label="Customer feedback">
+        <div className="th-full-container">
+          <ScrollReveal>
+            <Testimonials />
+          </ScrollReveal>
+        </div>
+      </section>
+
+      <section className="th-band" aria-labelledby="faq-heading">
+        <div className="th-full-container">
+          <ScrollReveal>
+            <div className="th-faq-section-header">
+              <div className="th-hero-eyebrow caption-3">
+                <span className="th-hero-eyebrow-line" aria-hidden="true" />
+                <span>Common questions</span>
+              </div>
+              <h2 id="faq-heading" className="heading-2" style={{ margin: 0, color: 'var(--text-primary)' }}>
+                Frequently asked questions
+              </h2>
+              <p className="body-3" style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                Clear answers on delivery windows, live order tracking, payment choices, and refunds.
+              </p>
+            </div>
+
+            <div className="th-faq-grid">
+              {faqItems.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                const panelId = `faq-panel-${idx}`;
+                const displayNumber = String(idx + 1).padStart(2, '0');
+                return (
+                  <div
+                    key={item.question}
+                    className={`th-faq-card ${isOpen ? 'is-open' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="th-faq-trigger title-2"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    >
+                      <span className="th-faq-num caption-3" aria-hidden="true">
+                        {displayNumber}
+                      </span>
+                      <span className="th-faq-question-text">{item.question}</span>
+                      <span className="th-faq-icon" aria-hidden="true">
+                        <CaretDown size={16} weight="regular" />
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div id={panelId} className="th-faq-panel body-3">
+                        {item.answer}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="th-faq-footer-bar">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-50)' }}>
+                <span className="title-2" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                  Still need help with an order?
+                </span>
+                <span className="body-6" style={{ color: 'var(--text-secondary)' }}>
+                  Reach our team directly for delivery updates, refunds, or menu questions.
+                </span>
+              </div>
+              <Link to="/user/contact" className="th-btn-primary button-sm">
+                Contact support
+                <ArrowRight size={16} weight="regular" aria-hidden="true" />
+              </Link>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
     </div>
   );
 }

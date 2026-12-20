@@ -2,7 +2,7 @@
   margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f0f2f5;
+  background-color: #ffffff;
 }
 
 #root, .ant-layout {
@@ -17,29 +17,29 @@
 }
 
 * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 *::before,
 *::after {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 html, body, #root {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 h1, h2, h3, h4, h5, h6, p, span, div, a, label, strong, em, i, b, u, small, mark, del, s, ins {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 input, textarea, select, option, button {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 input::placeholder,
 textarea::placeholder {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-layout,
@@ -47,7 +47,7 @@ textarea::placeholder {
 .ant-layout-content,
 .ant-layout-footer,
 .ant-layout-sider {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-menu,
@@ -65,14 +65,14 @@ textarea::placeholder {
 .ant-steps *,
 .ant-tabs,
 .ant-tabs * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-typography,
 .ant-typography *,
 .ant-title,
 .ant-text {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-table,
@@ -102,7 +102,7 @@ textarea::placeholder {
 .ant-pagination-next,
 .ant-pagination-options,
 .ant-pagination-total-text {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-form,
@@ -163,7 +163,7 @@ textarea::placeholder {
 .ant-upload *,
 .ant-upload-list,
 .ant-upload-list * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-btn,
@@ -184,7 +184,7 @@ textarea::placeholder {
 .ant-dropdown-trigger,
 .ant-dropdown-menu,
 .ant-dropdown-menu * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-card,
@@ -203,7 +203,7 @@ textarea::placeholder {
 .ant-collapse *,
 .ant-divider,
 .ant-divider * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-modal,
@@ -222,7 +222,7 @@ textarea::placeholder {
 .ant-tooltip *,
 .ant-popconfirm,
 .ant-popconfirm * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-alert,
@@ -241,7 +241,7 @@ textarea::placeholder {
 .ant-empty *,
 .ant-skeleton,
 .ant-skeleton * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-tag,
@@ -264,7 +264,7 @@ textarea::placeholder {
 .ant-image *,
 .ant-carousel,
 .ant-carousel * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-anchor,
@@ -281,7 +281,7 @@ textarea::placeholder {
 .ant-mentions *,
 .ant-page-header,
 .ant-page-header * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 .ant-table::before,
@@ -292,16 +292,16 @@ textarea::placeholder {
 .ant-btn::after,
 .ant-input::before,
 .ant-input::after {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 [class*="ant-"],
 [class*="ant-"] * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 body, body * {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 
@@ -365,14 +365,9 @@ select:disabled,
 }
 
 
-*:focus,
-*:focus-visible,
-.p-inputtext:focus,
-.p-inputtext:focus-visible,
-.p-button:focus,
-.p-button:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+*:focus-visible {
+  outline: 2px solid #16a34a;
+  outline-offset: 2px;
 }
 
 

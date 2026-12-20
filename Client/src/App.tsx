@@ -43,6 +43,7 @@ import AdminAuth from './Pages/Admin/AdminAuth'
 import SystemStats from './Pages/Admin/SystemStats'
 import InquiriesManagement from './Pages/Admin/InquiriesManagement'
 import DatabaseBackup from './Pages/Admin/DatabaseBackup'
+import NotFound from './Pages/Customer/NotFound'
 
 
 const AppContent: React.FC = () => {
@@ -55,6 +56,10 @@ const AppContent: React.FC = () => {
 
   const isAdminRoute = location.pathname.startsWith('/admin')
   const isAuthRoute = location.pathname.includes('/auth')
+  const isLandingHome =
+    location.pathname === '/' ||
+    location.pathname === '/home' ||
+    location.pathname === '/user/home'
 
   if (auth?.isAuthenticated && auth.user?.role === 'admin') {
     return (
@@ -94,12 +99,18 @@ const AppContent: React.FC = () => {
 
   return (
     <>
+      {!isDeliveryRoute && !isAdminRoute && !isAuthRoute && (
+        <a href="#main-content" className="th-skip-link">
+          Skip to main content
+        </a>
+      )}
       {!isDeliveryRoute && !isAdminRoute && !isAuthRoute && <FoodNavbar />}
-      <div
-        className={isDeliveryRoute || isAdminRoute || isAuthRoute ? "" : "customer-content-wrapper"}
+      <main
+        id="main-content"
+        className={isDeliveryRoute || isAdminRoute || isAuthRoute || isLandingHome ? "" : "customer-content-wrapper"}
         style={
-          isDeliveryRoute || isAdminRoute || isAuthRoute
-            ? {}
+          isDeliveryRoute || isAdminRoute || isAuthRoute || isLandingHome
+            ? { width: '100%' }
             : { margin: '30px', width: 'auto' }
         }
       >
@@ -153,8 +164,9 @@ const AppContent: React.FC = () => {
           <Route path="/admin/home" element={<Navigate to="/user/home" replace />} />
           <Route path="/admin/orderanalytics" element={<Navigate to="/user/home" replace />} />
           <Route path="/admin/*" element={<Navigate to="/user/home" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
-      </div>
+      </main>
       {!isDeliveryRoute && !isAuthRoute && <FoodFooter />}
       {!isDeliveryRoute && !isAdminRoute && !isAuthRoute && <ChatbotWidget />}
     </>

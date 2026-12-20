@@ -86,6 +86,7 @@ const Footer: React.FC<FooterProps> = ({
   companyLogo = "/logo.png"
 }) => {
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const navigate = useNavigate();
   
   const messageApi = {
@@ -106,16 +107,25 @@ const Footer: React.FC<FooterProps> = ({
 
   const handleSubscribeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (email && email.includes('@')) {
-      messageApi.info({
-        content: "This feature is under development. Please check back later.",
-        duration: 3,
-        style: {
-          marginTop: '10vh',
-        },
-      });
-      setEmail('');
+    const trimmed = email.trim();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!trimmed) {
+      setEmailError('Enter your email address before subscribing.');
+      return;
     }
+    if (!emailPattern.test(trimmed)) {
+      setEmailError('Enter a valid email address such as name@example.com.');
+      return;
+    }
+    setEmailError('');
+    messageApi.info({
+      content: 'Newsletter signup is not open yet. Check back soon.',
+      duration: 3,
+      style: {
+        marginTop: '10vh',
+      },
+    });
+    setEmail('');
   };
 
   const handleNavigation = (path: string) => (e: React.MouseEvent) => {
@@ -143,7 +153,7 @@ const Footer: React.FC<FooterProps> = ({
       <div style={{
         width: '100%',
         margin: 0,
-        padding: '0 30px',
+        padding: '0 40px',
         position: 'relative',
         zIndex: 1
       }}>
@@ -172,47 +182,22 @@ const Footer: React.FC<FooterProps> = ({
               <h6 style={{ color: '#212529', fontSize: '16px', fontWeight: 500, marginBottom: '12px' }}>
                 Connect With Us
               </h6>
-              <div style={{ display: 'flex' }}>
-                <Link
-                  to="#"
-                  style={{ marginRight: '24px', color: '#52c41a', fontSize: '18px' }}
-                  aria-label="Facebook"
-                  onClick={(e) => e.preventDefault()}
-                >
+              <div style={{ display: 'flex', gap: '16px', alignItems: 'center', color: '#6b7280' }}>
+                <span aria-label="Facebook link coming soon" aria-disabled="true" title="Facebook coming soon" style={{ color: '#9ca3af', fontSize: '18px', cursor: 'not-allowed' }}>
                   <i className="pi pi-facebook" />
-                </Link>
-                <Link
-                  to="#"
-                  style={{ marginRight: '24px', color: '#52c41a', fontSize: '18px' }}
-                  aria-label="Instagram"
-                  onClick={(e) => e.preventDefault()}
-                >
+                </span>
+                <span aria-label="Instagram link coming soon" aria-disabled="true" title="Instagram coming soon" style={{ color: '#9ca3af', fontSize: '18px', cursor: 'not-allowed' }}>
                   <i className="pi pi-instagram" />
-                </Link>
-                <Link
-                  to="#"
-                  style={{ marginRight: '24px', color: '#52c41a', fontSize: '18px' }}
-                  aria-label="Twitter"
-                  onClick={(e) => e.preventDefault()}
-                >
+                </span>
+                <span aria-label="Twitter link coming soon" aria-disabled="true" title="Twitter coming soon" style={{ color: '#9ca3af', fontSize: '18px', cursor: 'not-allowed' }}>
                   <i className="pi pi-twitter" />
-                </Link>
-                <Link
-                  to="#"
-                  style={{ marginRight: '24px', color: '#52c41a', fontSize: '18px' }}
-                  aria-label="Pinterest"
-                  onClick={(e) => e.preventDefault()}
-                >
+                </span>
+                <span aria-label="Pinterest link coming soon" aria-disabled="true" title="Pinterest coming soon" style={{ color: '#9ca3af', fontSize: '18px', cursor: 'not-allowed' }}>
                   <PinterestIcon />
-                </Link>
-                <Link
-                  to="#"
-                  style={{ color: '#52c41a', fontSize: '18px' }}
-                  aria-label="YouTube"
-                  onClick={(e) => e.preventDefault()}
-                >
+                </span>
+                <span aria-label="YouTube link coming soon" aria-disabled="true" title="YouTube coming soon" style={{ color: '#9ca3af', fontSize: '18px', cursor: 'not-allowed' }}>
                   <i className="pi pi-youtube" />
-                </Link>
+                </span>
               </div>
             </div>
           </div>
@@ -351,44 +336,42 @@ const Footer: React.FC<FooterProps> = ({
 
             <form
               onSubmit={handleSubscribeSubmit}
+              noValidate
               style={{ marginBottom: '24px' }}
             >
-              <div style={{ display: 'flex', marginBottom: '24px' }}>
+              <div style={{ display: 'flex', marginBottom: emailError ? '8px' : '24px', gap: '8px' }}>
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError('');
+                  }}
                   placeholder="Your email address"
-                  required
+                  aria-label="Email address for newsletter"
+                  aria-invalid={Boolean(emailError)}
                   style={{
                     flex: 1,
-                    marginRight: '8px',
-                    borderColor: '#28a745',
-                    borderRadius: '6px 0 0 6px',
-                    border: '1px solid #28a745',
+                    minWidth: 0,
+                    borderRadius: '8px',
+                    border: emailError ? '1px solid #dc2626' : '1px solid #d4d4d8',
                     padding: '8px 12px',
-                    outline: 'none',
                     fontSize: '14px',
-                    color: '#212529'
+                    color: '#111827'
                   }}
                 />
                 <button
                   type="submit"
-                  style={{
-                    backgroundColor: '#28a745',
-                    borderColor: '#28a745',
-                    border: '1px solid #28a745',
-                    borderRadius: '0 6px 6px 0',
-                    color: 'white',
-                    padding: '8px 16px',
-                    cursor: 'pointer',
-                    fontWeight: 'bold',
-                    fontSize: '14px'
-                  }}
+                  className="th-btn-primary button-sm"
                 >
                   Subscribe
                 </button>
               </div>
+              {emailError && (
+                <p role="alert" className="caption-5" style={{ margin: '0 0 16px 0', color: '#dc2626' }}>
+                  {emailError}
+                </p>
+              )}
             </form>
             <div style={{ marginTop: '32px' }}>
               <h5 style={{ marginBottom: '24px', color: '#52c41a', fontSize: '18px', fontWeight: 500 }}>

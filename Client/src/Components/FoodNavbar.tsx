@@ -1,55 +1,38 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Sidebar } from 'primereact/sidebar';
+import {
+  House,
+  ListBullets,
+  EnvelopeSimple,
+  UserCircle,
+  Heart,
+  ShoppingCart,
+  SignOut,
+  SignIn,
+  ChartBar,
+  Package,
+  ClipboardText,
+  SquaresFour,
+} from '@phosphor-icons/react';
 import { AuthContext } from '../context/AuthContext';
 import axios from 'axios';
 
-const marqueeStyles = `
-  @keyframes marqueeScroller {
-    0% { transform: translate3d(100%, 0, 0); }
-    100% { transform: translate3d(-100%, 0, 0); }
-  }
-  .top-announcement-bar {
-    background: linear-gradient(90deg, #15803d 0%, #166534 100%);
-    color: white;
-    padding: 6px 30px;
-    font-size: 13px;
-    font-weight: 600;
-    text-align: center;
-    overflow: hidden;
-    white-space: nowrap;
-    position: relative;
-    width: 100%;
-    z-index: 1001;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.1);
-  }
-  .announcement-text-scroller {
-    display: inline-block;
-    animation: marqueeScroller 25s linear infinite;
-    padding-left: 20px;
-  }
-  .announcement-text-scroller:hover {
-    animation-play-state: paused;
-  }
-  .nav-item-btn:hover {
-    color: #52c41a !important;
-  }
-`;
+interface NavMenuItem {
+  key: string;
+  label: string;
+  path: string;
+  icon: React.ReactNode;
+  action?: () => void;
+  danger?: boolean;
+}
 
 const FoodNavbar: React.FC = () => {
   const [cartCount, setCartCount] = useState<number>(0);
-  const [mobileMenuVisible, setMobileMenuVisible] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [windowWidth, setWindowWidth] = useState<number>(window.innerWidth);
-
-  useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const [windowWidth, setWindowWidth] = useState<number>(
+    typeof window !== 'undefined' ? window.innerWidth : 1200
+  );
 
   const auth = useContext(AuthContext);
   const navigate = useNavigate();
@@ -57,12 +40,39 @@ const FoodNavbar: React.FC = () => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
   useEffect(() => {
-    const styleElement = document.createElement('style');
-    styleElement.innerHTML = marqueeStyles;
-    document.head.appendChild(styleElement);
-    return () => {
-      document.head.removeChild(styleElement);
+    const handleResize = () => {
+      setWindowWidth(window.innerWidth);
+      if (window.innerWidth > 900) {
+        setMobileMenuOpen(false);
+      }
     };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
   }, []);
 
   useEffect(() => {
@@ -73,17 +83,15 @@ const FoodNavbar: React.FC = () => {
         return;
       }
       try {
-        const headers: any = {};
-        headers.Authorization = `Bearer ${token}`;
         const res = await axios.get(`${backendUrl}/api/promo/coupons/announcements`, {
-          headers,
-          withCredentials: true
+          headers: { Authorization: `Bearer ${token}` },
+          withCredentials: true,
         });
         if (res.data.success) {
           setAnnouncements(res.data.announcements || []);
         }
-      } catch (err) {
-        console.error('Error fetching announcements:', err);
+      } catch {
+        setAnnouncements([]);
       }
     };
 
@@ -93,7 +101,7 @@ const FoodNavbar: React.FC = () => {
   }, [auth?.isAuthenticated, auth?.token, backendUrl]);
 
   const getActiveKey = (pathname: string): string => {
-    if (pathname === '/') return 'home';
+    if (pathname === '/' || pathname === '/home' || pathname === '/user/home') return 'home';
     if (pathname === '/user/menu-items' || pathname === '/menu-items') return 'menu';
     if (pathname === '/user/contact' || pathname === '/contact') return 'contact';
     if (pathname === '/user/profilepage' || pathname === '/profilepage') return 'profile';
@@ -106,7 +114,8 @@ const FoodNavbar: React.FC = () => {
   };
 
   const activeKey = getActiveKey(location.pathname);
-  const isLargeScreen = () => windowWidth > 900;
+  const isDesktop = windowWidth > 900;
+  const isAdmin = auth?.user?.role === 'admin';
 
   const fetchCartCount = async () => {
     if (!auth?.isAuthenticated || !auth?.token) {
@@ -119,9 +128,9 @@ const FoodNavbar: React.FC = () => {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${auth.token}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
-        credentials: 'include'
+        credentials: 'include',
       });
 
       if (res.status === 401) {
@@ -136,14 +145,13 @@ const FoodNavbar: React.FC = () => {
       } else {
         setCartCount(0);
       }
-    } catch (error) {
-      console.error('Failed to fetch cart count:', error);
+    } catch {
       setCartCount(0);
     }
   };
 
   useEffect(() => {
-    let pollingInterval: NodeJS.Timeout | null = null;
+    let pollingInterval: ReturnType<typeof setInterval> | null = null;
     if (auth?.isAuthenticated && auth?.token) {
       fetchCartCount();
       pollingInterval = setInterval(fetchCartCount, 10000);
@@ -175,14 +183,9 @@ const FoodNavbar: React.FC = () => {
         ? '/delivery/auth'
         : '/user/home';
 
-    try {
-      setCartCount(0);
-      setMobileMenuVisible(false);
-      await auth?.logout?.(redirectPath);
-    } catch (err) {
-      console.error('Error logging out:', err);
-      await auth?.logout?.(redirectPath);
-    }
+    setCartCount(0);
+    setMobileMenuOpen(false);
+    await auth?.logout?.(redirectPath);
   };
 
   const handleCartClick = () => {
@@ -193,289 +196,237 @@ const FoodNavbar: React.FC = () => {
     navigate('/user/cart');
   };
 
-  const handleLogoutClick = () => {
-    setMobileMenuVisible(false);
-    logout();
-  };
-
-  const isAdmin = auth?.user?.role === 'admin';
-
-  const getMenuItems = (isMobile = false) => {
+  const buildMenuItems = (includeMobileExtras: boolean): NavMenuItem[] => {
     if (auth?.isAuthenticated) {
       if (isAdmin) {
         return [
-          { key: 'orderanalytics', icon: <i className="pi pi-chart-bar" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/admin/orderanalytics'); }}>Order Analytics</span> },
-          { key: 'products', icon: <i className="pi pi-box" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/admin/productspage'); }}>Products</span> },
-          { key: 'ordermanagement', icon: <i className="pi pi-list" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/admin/ordermanagement'); }}>Order Management</span> },
-          { key: 'profile', icon: <i className="pi pi-user" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/admin/profilepage'); }}>Profile</span> },
-          ...(isMobile ? [{ key: 'logout', icon: <i className="pi pi-sign-out" style={{ fontSize: '18px', color: '#ff4d4f' }} />, label: <span onClick={handleLogoutClick} style={{ color: '#ff4d4f' }}>Logout</span> }] : [])
+          { key: 'orderanalytics', label: 'Analytics', path: '/admin/orderanalytics', icon: <ChartBar size={18} weight="regular" /> },
+          { key: 'products', label: 'Products', path: '/admin/productspage', icon: <Package size={18} weight="regular" /> },
+          { key: 'ordermanagement', label: 'Orders', path: '/admin/ordermanagement', icon: <ClipboardText size={18} weight="regular" /> },
+          { key: 'profile', label: 'Profile', path: '/admin/profilepage', icon: <UserCircle size={18} weight="regular" /> },
+          ...(includeMobileExtras
+            ? [{ key: 'logout', label: 'Log out', path: '/admin/auth', icon: <SignOut size={18} weight="regular" />, action: logout, danger: true }]
+            : []),
         ];
       }
 
       if (auth?.user?.role === 'delivery_executive') {
         return [
-          { key: 'home', icon: <i className="pi pi-home" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/'); }}>Home</span> },
-          { key: 'delivery_dashboard', icon: <i className="pi pi-th-large" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/delivery/home'); }}>Delivery Dashboard</span> },
-          { key: 'profile', icon: <i className="pi pi-user" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/user/profilepage'); }}>Profile</span> },
-          ...(isMobile ? [{ key: 'logout', icon: <i className="pi pi-sign-out" style={{ fontSize: '18px', color: '#ff4d4f' }} />, label: <span onClick={handleLogoutClick} style={{ color: '#ff4d4f' }}>Logout</span> }] : [])
+          { key: 'home', label: 'Home', path: '/user/home', icon: <House size={18} weight="regular" /> },
+          { key: 'delivery_dashboard', label: 'Dashboard', path: '/delivery/home', icon: <SquaresFour size={18} weight="regular" /> },
+          { key: 'profile', label: 'Profile', path: '/user/profilepage', icon: <UserCircle size={18} weight="regular" /> },
+          ...(includeMobileExtras
+            ? [{ key: 'logout', label: 'Log out', path: '/delivery/auth', icon: <SignOut size={18} weight="regular" />, action: logout, danger: true }]
+            : []),
         ];
       }
 
       return [
-        { key: 'home', icon: <i className="pi pi-home" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/'); }}>Home</span> },
-        { key: 'menu', icon: <i className="pi pi-list" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/user/menu-items'); }}>Menu</span> },
-        { key: 'contact', icon: <i className="pi pi-envelope" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/user/contact'); }}>Contact</span> },
-        { key: 'profile', icon: <i className="pi pi-user" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/user/profilepage'); }}>Profile</span> },
-        ...(isMobile ? [{ key: 'logout', icon: <i className="pi pi-sign-out" style={{ fontSize: '18px', color: '#ff4d4f' }} />, label: <span onClick={handleLogoutClick} style={{ color: '#ff4d4f' }}>Logout</span> }] : [])
+        { key: 'home', label: 'Home', path: '/user/home', icon: <House size={18} weight="regular" /> },
+        { key: 'menu', label: 'Menu', path: '/user/menu-items', icon: <ListBullets size={18} weight="regular" /> },
+        { key: 'contact', label: 'Contact', path: '/user/contact', icon: <EnvelopeSimple size={18} weight="regular" /> },
+        { key: 'profile', label: 'Profile', path: '/user/profilepage', icon: <UserCircle size={18} weight="regular" /> },
+        ...(includeMobileExtras
+          ? [{ key: 'logout', label: 'Log out', path: '/user/home', icon: <SignOut size={18} weight="regular" />, action: logout, danger: true }]
+          : []),
       ];
     }
 
-    const items: any[] = [
-      { key: 'home', icon: <i className="pi pi-home" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/'); }}>Home</span> },
-      { key: 'menu', icon: <i className="pi pi-list" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/user/menu-items'); }}>Menu</span> },
-      { key: 'contact', icon: <i className="pi pi-envelope" style={{ fontSize: '18px' }} />, label: <span onClick={() => { setMobileMenuVisible(false); navigate('/user/contact'); }}>Contact</span> },
+    const base: NavMenuItem[] = [
+      { key: 'home', label: 'Home', path: '/user/home', icon: <House size={18} weight="regular" /> },
+      { key: 'menu', label: 'Menu', path: '/user/menu-items', icon: <ListBullets size={18} weight="regular" /> },
+      { key: 'contact', label: 'Contact', path: '/user/contact', icon: <EnvelopeSimple size={18} weight="regular" /> },
     ];
 
-    if (isMobile) {
-      items.push({
+    if (includeMobileExtras) {
+      base.push({
         key: 'login',
-        icon: <i className="pi pi-sign-in" style={{ fontSize: '18px', color: '#52c41a' }} />,
-        label: <span onClick={() => { setMobileMenuVisible(false); navigate('/user/auth'); }}>Login / Register</span>,
-        style: { color: '#52c41a' }
+        label: 'Sign in or register',
+        path: '/user/auth',
+        icon: <SignIn size={18} weight="regular" />,
       });
     }
 
-    return items;
+    return base;
   };
 
-  const showAnnouncement = announcements.length > 0;
+  const desktopItems = buildMenuItems(false);
+  const mobileItems = buildMenuItems(true);
 
   return (
     <>
-      {showAnnouncement && (
-        <div className="top-announcement-bar">
-          <div className="announcement-text-scroller">
-            {announcements.map((ann, idx) => (
-              <span key={idx} style={{ marginRight: '40px' }}>
-                Special Offer: Use Code <strong style={{ color: '#facc15' }}>{ann.code}</strong> {ann.discountType === 'percentage' ? `- ${ann.discountValue}% OFF` : `- ₹${ann.discountValue} OFF`} on order minimums of ₹{ann.minOrderAmount || 0}
-              </span>
-            ))}
-          </div>
+      {announcements.length > 0 && (
+        <div className="th-announcement-bar caption-3" role="status">
+          {announcements.map((ann, idx) => (
+            <span key={idx} style={{ marginRight: 'var(--space-400)' }}>
+              Offer code <strong>{ann.code}</strong>:{' '}
+              {ann.discountType === 'percentage'
+                ? `${ann.discountValue}% off`
+                : `₹${ann.discountValue} off`}{' '}
+              on orders above ₹{ann.minOrderAmount || 0}
+            </span>
+          ))}
         </div>
       )}
 
-      <header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 1000,
-          width: '100%',
-          background: '#fff',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            width: '100%',
-            padding: windowWidth < 576 ? '10px 16px' : '10px 30px',
-            boxSizing: 'border-box'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <div className="th-nav-wrapper">
+        <header className="th-floating-nav">
+          <NavLink
+            to="/user/home"
+            className="th-nav-brand"
+            aria-label="TastyHub home"
+          >
             <img
               src="/logo.png"
-              alt="Logo"
-              style={{ height: windowWidth < 576 ? '32px' : '40px', width: 'auto', objectFit: 'contain' }}
+              alt="TastyHub logo"
+              width={28}
+              height={28}
+              style={{ width: '28px', height: '28px', objectFit: 'contain', display: 'block' }}
             />
-            <h3 style={{ margin: 0, color: '#52c41a', fontWeight: 'bold', fontSize: windowWidth < 576 ? '20px' : '28px' }}>
-              <NavLink to="/" style={{ color: '#52c41a', textDecoration: 'none' }}>
-                TastyHub
-              </NavLink>
-            </h3>
-          </div>
+            <span className="title-2" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+              TastyHub
+            </span>
+          </NavLink>
 
-          {isLargeScreen() && (
-            <div style={{ display: 'flex', gap: '24px', flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-              {getMenuItems(false).map((item) => (
-                <button
-                  key={item.key}
-                  onClick={item.label.props.onClick}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '18px',
-                    fontWeight: activeKey === item.key ? '700' : '600',
-                    color: activeKey === item.key ? '#52c41a' : '#1f2937',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    transition: 'color 0.2s',
-                    padding: '8px 12px'
-                  }}
-                  className="nav-item-btn"
-                >
-                  {item.icon}
-                  {item.label.props.children}
-                </button>
-              ))}
-            </div>
+          {isDesktop && (
+            <nav className="th-nav-links" aria-label="Main navigation">
+              {desktopItems.map((item) => {
+                const isActive = activeKey === item.key;
+                return (
+                  <NavLink
+                    key={item.key}
+                    to={item.path}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`th-nav-link title-4 ${isActive ? 'th-nav-link-active' : ''}`}
+                  >
+                    {item.label}
+                  </NavLink>
+                );
+              })}
+            </nav>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div className="th-nav-actions">
             {!isAdmin && (
               <>
                 {auth?.isAuthenticated && (
                   <button
+                    type="button"
                     onClick={() => navigate('/user/wishlist')}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#ff4d4f'
-                    }}
+                    className="th-icon-btn"
+                    aria-label="Open wishlist"
                     title="Wishlist"
                   >
-                    <i className="pi pi-heart-fill" style={{ fontSize: '22px' }} />
+                    <Heart size={20} weight="regular" />
                   </button>
                 )}
-                <div style={{ position: 'relative', display: 'inline-flex' }}>
-                  <button
-                    onClick={handleCartClick}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#1f2937'
-                    }}
-                    title="Cart"
-                  >
-                    <i className="pi pi-shopping-cart" style={{ fontSize: '24px' }} />
-                  </button>
+
+                <button
+                  type="button"
+                  onClick={handleCartClick}
+                  className="th-icon-btn"
+                  aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : 'Open cart'}
+                  title="Cart"
+                >
+                  <ShoppingCart size={20} weight="regular" />
                   {cartCount > 0 && (
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: '0px',
-                        right: '0px',
-                        transform: 'translate(20%, -20%)',
-                        backgroundColor: '#ff4d4f',
-                        color: 'white',
-                        borderRadius: '50%',
-                        padding: '2px 6px',
-                        fontSize: '11px',
-                        fontWeight: 'bold',
-                        lineHeight: 1,
-                        minWidth: '18px',
-                        textAlign: 'center',
-                        boxShadow: '0 0 0 2px #fff'
-                      }}
-                    >
+                    <span className="th-cart-badge caption-3" aria-hidden="true">
                       {cartCount}
                     </span>
                   )}
-                </div>
+                </button>
               </>
             )}
 
-            {auth?.isAuthenticated && (
+            {isDesktop && auth?.isAuthenticated && (
               <button
-                onClick={handleLogoutClick}
-                title="Logout"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ff4d4f',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '8px'
-                }}
+                type="button"
+                onClick={logout}
+                className="th-icon-btn"
+                aria-label="Log out"
+                title="Log out"
+                style={{ color: 'var(--danger)' }}
               >
-                <i className="pi pi-sign-out" style={{ fontSize: '20px' }} />
+                <SignOut size={20} weight="regular" />
               </button>
             )}
 
-            {isLargeScreen() && !auth?.isAuthenticated && (
-              <button
-                onClick={() => { navigate('/user/auth'); }}
-                style={{
-                  backgroundColor: '#52c41a',
-                  borderColor: '#52c41a',
-                  border: '1px solid #52c41a',
-                  color: 'white',
-                  fontWeight: 700,
-                  borderRadius: '8px',
-                  padding: '8px 16px',
-                  cursor: 'pointer',
-                  fontSize: '14px'
-                }}
+            {isDesktop && !auth?.isAuthenticated && (
+              <NavLink
+                to="/user/auth"
+                className="th-btn-primary button-sm"
+                style={{ padding: 'var(--space-75) var(--space-100)' }}
               >
-                Login / Register
-              </button>
+                Sign in
+              </NavLink>
             )}
 
-            {!isLargeScreen() && (
+            {!isDesktop && (
               <button
-                onClick={() => setMobileMenuVisible(true)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '8px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
+                type="button"
+                className={`th-menu-toggle ${mobileMenuOpen ? 'is-open' : ''}`}
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="th-mobile-nav-panel"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
               >
-                <i className="pi pi-bars" style={{ fontSize: '24px', color: '#1f2937' }} />
+                <span className="th-menu-line th-menu-line-top" />
+                <span className="th-menu-line th-menu-line-mid" />
+                <span className="th-menu-line th-menu-line-bot" />
               </button>
             )}
           </div>
-        </div>
-      </header>
+        </header>
+      </div>
 
-      <Sidebar
-        visible={mobileMenuVisible}
-        onHide={() => setMobileMenuVisible(false)}
-        position="right"
-        style={{ width: windowWidth < 576 ? '80%' : '300px', fontFamily: 'Inter, sans-serif' }}
+      
+      <nav
+        id="th-mobile-nav-panel"
+        aria-label="Mobile navigation"
+        aria-hidden={!mobileMenuOpen}
+        className={`th-mobile-menu ${mobileMenuOpen ? 'is-open' : ''}`}
       >
-        <h3 style={{ margin: '0 0 20px 0', borderBottom: '1px solid #f3f4f6', paddingBottom: '12px', color: '#52c41a', fontWeight: 'bold' }}>Menu</h3>
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-          {getMenuItems(true).map((item) => (
-            <li
-              key={item.key}
-              style={{
-                padding: '16px',
-                borderBottom: '1px solid #f3f4f6',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px'
-              }}
-              onClick={item.label.props.onClick}
-            >
-              {item.icon}
-              <span style={{ fontSize: '16px', fontWeight: 600, color: activeKey === item.key ? '#52c41a' : '#1f2937' }}>
-                {item.label.props.children}
-              </span>
-            </li>
-          ))}
+        <ul className="th-mobile-menu-list">
+          {mobileItems.map((item, idx) => {
+            const isActive = activeKey === item.key;
+            const stepDelay = Math.min(idx * 60, 400);
+
+            return (
+              <li
+                key={item.key}
+                className="th-mobile-menu-item"
+                style={{
+                  transitionDelay: mobileMenuOpen ? `${stepDelay}ms` : '0ms',
+                }}
+              >
+                {item.action ? (
+                  <button
+                    type="button"
+                    onClick={item.action}
+                    tabIndex={mobileMenuOpen ? 0 : -1}
+                    className="th-mobile-menu-link title-1"
+                    style={item.danger ? { color: 'var(--danger)' } : undefined}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ) : (
+                  <NavLink
+                    to={item.path}
+                    tabIndex={mobileMenuOpen ? 0 : -1}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`th-mobile-menu-link title-1 ${isActive ? 'is-active' : ''}`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </NavLink>
+                )}
+              </li>
+            );
+          })}
         </ul>
-      </Sidebar>
+      </nav>
     </>
   );
 };
