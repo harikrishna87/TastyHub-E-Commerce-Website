@@ -10,6 +10,7 @@ import autoTable from 'jspdf-autotable';
 import { AuthContext } from '../../context/AuthContext';
 import { AdminAnalyticsSkeleton } from '../../Components/Skeletons/PageSkeletons';
 import { formatDate } from '../../utils/dateFormatter';
+import { animateCardsFromTopLeft } from '../../utils/adminCardAnimations';
 
 const THEME_PALETTE = [
   '#15803d', '#22c55e', '#3b82f6', '#f97316', '#0ea5e9',
@@ -100,7 +101,6 @@ const OrderAnalytics: React.FC = () => {
   const navigate = useNavigate();
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
   const containerRef = useRef<HTMLDivElement>(null);
-  const hasAnimatedRef = useRef(false);
 
   const [data, setData] = useState<AnalyticsPayload | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -168,46 +168,61 @@ const OrderAnalytics: React.FC = () => {
   useEffect(() => {
     if (!data || !containerRef.current) return;
 
+    const rootEl = containerRef.current;
+    let kpiTweens: gsap.core.Tween[] = [];
+    let backupTweens: gsap.core.Tween[] = [];
+    let kpiElements: HTMLElement[] = [];
+    let backupElements: HTMLElement[] = [];
+
     const ctx = gsap.context(() => {
-      if (!hasAnimatedRef.current) {
-        hasAnimatedRef.current = true;
+      gsap.from('.analytics-header-anim', {
+        y: -14,
+        opacity: 0,
+        duration: 0.45,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
 
-        gsap.from('.analytics-header-anim', {
-          y: -14,
-          opacity: 0,
-          duration: 0.55,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        });
+      gsap.from('.analytics-tabs-anim', {
+        y: 10,
+        opacity: 0,
+        duration: 0.4,
+        delay: 0.1,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
 
-        gsap.from('.analytics-kpi-anim', {
-          y: 22,
-          opacity: 0,
-          duration: 0.55,
-          stagger: 0.08,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        });
+      kpiElements = Array.from(rootEl.querySelectorAll<HTMLElement>('.analytics-kpi-anim'));
+      kpiTweens = animateCardsFromTopLeft(kpiElements, {
+        originContainer: rootEl.closest('main'),
+        duration: 0.52,
+        maxStaggerSpread: 0.18,
+        staggerStep: 0.045,
+        startScale: 0.4,
+      });
 
-        gsap.from('.analytics-tabs-anim', {
-          y: 12,
-          opacity: 0,
-          duration: 0.45,
-          delay: 0.18,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity',
-        });
+      backupElements = Array.from(rootEl.querySelectorAll<HTMLElement>('.analytics-backup-anim'));
+      backupTweens = animateCardsFromTopLeft(backupElements, {
+        originContainer: rootEl.closest('main'),
+        duration: 0.56,
+        startScale: 0.45,
+        delay: 0.16,
+      });
+    }, containerRef);
 
-        gsap.from('.analytics-backup-anim', {
-          y: 18,
-          opacity: 0,
-          duration: 0.5,
-          delay: 0.35,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity',
-        });
-      }
+    return () => {
+      [...kpiTweens, ...backupTweens].forEach((t) => t.kill());
+      [...kpiElements, ...backupElements].forEach((el) => {
+        gsap.set(el, { clearProps: 'transform,opacity,transformOrigin,willChange,zIndex' });
+      });
+      ctx.revert();
+    };
+  }, [Boolean(data)]);
 
+  useEffect(() => {
+    if (!data || !containerRef.current) return;
+
+    const ctx = gsap.context(() => {
       const counterTarget = { ...prevCountsRef.current };
       const targetValues = {
         revenue: Number(ov.totalRevenue) || 0,
@@ -236,22 +251,24 @@ const OrderAnalytics: React.FC = () => {
 
   useEffect(() => {
     if (!data || !containerRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '.analytics-chart-anim',
-        { y: 20, opacity: 0, scale: 0.985 },
-        {
-          y: 0,
-          opacity: 1,
-          scale: 1,
-          duration: 0.48,
-          stagger: 0.06,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity',
-        }
-      );
-    }, containerRef);
-    return () => ctx.revert();
+    const rootEl = containerRef.current;
+    const chartCards = Array.from(
+      rootEl.querySelectorAll<HTMLElement>('.analytics-chart-anim')
+    );
+    const tweens = animateCardsFromTopLeft(chartCards, {
+      originContainer: rootEl.closest('main'),
+      duration: 0.58,
+      maxStaggerSpread: 0.26,
+      staggerStep: 0.04,
+      startScale: 0.42,
+      delay: 0.06,
+    });
+    return () => {
+      tweens.forEach((t) => t.kill());
+      chartCards.forEach((el) => {
+        gsap.set(el, { clearProps: 'transform,opacity,transformOrigin,willChange,zIndex' });
+      });
+    };
   }, [activeTab, Boolean(data)]);
 
   const exportPdfReport = () => {
@@ -645,7 +662,11 @@ const OrderAnalytics: React.FC = () => {
   const totalDbDocs = Object.values(data?.dbCollectionCounts || {}).reduce((s, n) => s + n, 0);
 
   return (
-    <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+    <div
+      ref={containerRef}
+      data-admin-card-self="true"
+      style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}
+    >
       <style>{`
         .stat-card-hover {
           transition: transform 0.25s ease, box-shadow 0.25s ease;
@@ -1186,15 +1207,11 @@ const OrderAnalytics: React.FC = () => {
               </div>
               <i className="pi pi-percentage" style={{ color: '#15803d', fontSize: '1.1rem' }} />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.65rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.65rem' }}>
               {[
                 { label: 'Active Coupons', val: `${data?.promoStats.couponsActive || 0} / ${data?.promoStats.couponsTotal || 0}` },
                 { label: 'Discounts', val: `${data?.promoStats.discountsActive || 0} / ${data?.promoStats.discountsTotal || 0}` },
                 { label: 'Offer Banners', val: `${data?.promoStats.bannersActive || 0} / ${data?.promoStats.bannersTotal || 0}` },
-                { label: 'Gift Cards Sold', val: formatCurrency(data?.promoStats.giftCards.originalValue || 0, 0) },
-                { label: 'Card Balance', val: formatCurrency(data?.promoStats.giftCards.remainingBalance || 0, 0) },
-                { label: 'Saved Wishlists', val: `${ov.totalFavoritesCount || 0}` },
-                { label: 'Active Carts', val: `${ov.totalCartDocs || 0}` },
                 { label: 'Published FAQs', val: `${ov.totalFaqsCount || 0}` },
               ].map((m) => (
                 <div key={m.label} style={{ backgroundColor: '#f8fafc', padding: '0.7rem 0.85rem', borderRadius: '10px', border: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>

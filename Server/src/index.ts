@@ -26,6 +26,7 @@ import { metricsMiddleware } from "./Middleware/MetricsMiddleware";
 import systemStatsRouter from "./Routes/SystemStatsRoutes";
 import adminAnalyticsRouter from "./Routes/AdminAnalyticsRoutes";
 import backupRouter from "./Routes/BackupRoutes";
+import { initScheduledDatabaseBackups } from "./Controller/BackupController";
 import chatRoutes from "./Routes/ChatRoutes";
 import inquiryRouter from "./Routes/InquiryRoutes";
 
@@ -160,6 +161,8 @@ scheduleWithRandomDelay('0 17 * * *', 'Evening/Snacks', 90);
 
 
 scheduleWithRandomDelay('30 20 * * *', 'Dinner', 90);
+
+initScheduledDatabaseBackups();
 
 
 app.use("/api/auth", authRoutes);

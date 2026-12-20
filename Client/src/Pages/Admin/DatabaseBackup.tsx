@@ -22,6 +22,9 @@ interface CollectionStatus {
 
 interface SnapshotInfo {
   filename: string;
+  fileId?: string;
+  storage?: 'gdrive' | 'local';
+  format?: 'ndjson-gz' | 'json';
   sizeBytes: number;
   createdAt: string;
   createdBy: string;
@@ -29,6 +32,22 @@ interface SnapshotInfo {
   totalDocuments: number;
   collectionCounts: Record<string, number>;
   dbName: string;
+}
+
+interface StorageStatus {
+  provider: 'gdrive' | 'local';
+  folderId: string | null;
+  folderName: string | null;
+  authMode: 'oauth' | 'service-account' | null;
+  cloudConfigured: boolean;
+  cloudError: string | null;
+}
+
+interface ScheduleStatus {
+  autoEnabled: boolean;
+  cronSchedule: string;
+  timezone: string;
+  retentionCount: number;
 }
 
 interface RestoreResultItem {
@@ -85,6 +104,8 @@ const DatabaseBackup: React.FC = () => {
   const [collections, setCollections] = useState<CollectionStatus[]>([]);
   const [snapshots, setSnapshots] = useState<SnapshotInfo[]>([]);
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
+  const [scheduleStatus, setScheduleStatus] = useState<ScheduleStatus | null>(null);
 
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [snapshotNote, setSnapshotNote] = useState<string>('');
@@ -133,6 +154,8 @@ const DatabaseBackup: React.FC = () => {
         setCollections(cols);
         setSnapshots(res.data.snapshots || []);
         setLastBackupAt(res.data.lastBackupAt || null);
+        setStorageStatus(res.data.storage || null);
+        setScheduleStatus(res.data.schedule || null);
         setSelectedKeys((prev) => (prev.length === 0 ? cols.map((c) => c.key) : prev));
       }
     } catch (err: any) {
@@ -224,11 +247,13 @@ const DatabaseBackup: React.FC = () => {
 
   const handleDownloadSnapshot = async (snap: SnapshotInfo) => {
     try {
+      const storageQuery = snap.storage ? `?storage=${encodeURIComponent(snap.storage)}` : '';
       const res = await axios.get(
-        `${backendUrl}/api/admin/backup/snapshots/${encodeURIComponent(snap.filename)}/download`,
+        `${backendUrl}/api/admin/backup/snapshots/${encodeURIComponent(snap.filename)}/download${storageQuery}`,
         { ...authConfig, responseType: 'blob' }
       );
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/json' }));
+      const mimeType = snap.filename.endsWith('.gz') ? 'application/gzip' : 'application/json';
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: mimeType }));
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', snap.filename);
@@ -245,8 +270,9 @@ const DatabaseBackup: React.FC = () => {
   const handleDeleteSnapshot = async () => {
     if (!deleteTarget) return;
     try {
+      const storageQuery = deleteTarget.storage ? `?storage=${encodeURIComponent(deleteTarget.storage)}` : '';
       const res = await axios.delete(
-        `${backendUrl}/api/admin/backup/snapshots/${encodeURIComponent(deleteTarget.filename)}`,
+        `${backendUrl}/api/admin/backup/snapshots/${encodeURIComponent(deleteTarget.filename)}${storageQuery}`,
         authConfig
       );
       if (res.data.success) {
@@ -337,6 +363,7 @@ const DatabaseBackup: React.FC = () => {
           `${backendUrl}/api/admin/backup/restore/snapshot`,
           {
             filename: targetSnapshot.filename,
+            storage: targetSnapshot.storage,
             mode: snapshotRestoreMode,
             collections: snapshotRestoreKeys,
           },
@@ -506,6 +533,34 @@ const DatabaseBackup: React.FC = () => {
             <span className={dbConnected ? 'status-dot-green' : 'status-dot-red'} />
             <span>{dbConnected ? dbName : 'Disconnected'}</span>
           </div>
+          {storageStatus && (
+            <div
+              title={
+                storageStatus.cloudConfigured
+                  ? `Google Drive folder: ${storageStatus.folderName || storageStatus.folderId}`
+                  : (storageStatus.cloudError || 'Saving compressed snapshots on local server disk')
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                backgroundColor: storageStatus.cloudConfigured ? '#f0fdf4' : '#fffbeb',
+                padding: '0.4rem 0.75rem',
+                borderRadius: '10px',
+                border: `1px solid ${storageStatus.cloudConfigured ? '#bbf7d0' : '#fde68a'}`,
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                color: storageStatus.cloudConfigured ? '#15803d' : '#b45309',
+              }}
+            >
+              <i className={storageStatus.cloudConfigured ? 'pi pi-google' : 'pi pi-server'} style={{ fontSize: '0.82rem' }} />
+              <span>
+                {storageStatus.cloudConfigured
+                  ? `Google Drive${storageStatus.folderName ? ` · ${storageStatus.folderName}` : ''}`
+                  : 'Local Fallback (Setup Drive)'}
+              </span>
+            </div>
+          )}
           <Button
             label={creatingSnapshot ? 'Saving...' : 'Save Snapshot'}
             icon={creatingSnapshot ? 'pi pi-spin pi-spinner' : 'pi pi-save'}
@@ -833,8 +888,9 @@ const DatabaseBackup: React.FC = () => {
               Recovery Notes
             </div>
             <ul style={{ margin: 0, paddingLeft: '1.15rem', fontSize: '0.77rem', color: '#64748b', lineHeight: 1.65 }}>
-              <li>Download a JSON backup copy to keep your data safe outside the server disk.</li>
-              <li>Use Safe Merge to recover missing records without overwriting live orders.</li>
+              <li>Cloud snapshots are streamed &amp; gzip-compressed directly into your private Google Drive folder.</li>
+              <li>Automated backups run daily via cron and prune older copies beyond your retention limit.</li>
+              <li>Use <strong>Safe Merge</strong> to recover missing records without overwriting newer live orders.</li>
               <li>Your active admin account is automatically preserved during Full Replace on Users.</li>
             </ul>
           </div>
@@ -845,11 +901,14 @@ const DatabaseBackup: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.85rem', marginBottom: '1rem' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#1f2937' }}>
-              <i className="pi pi-server" style={{ color: '#15803d', marginRight: '0.45rem' }} />
-              Saved Server Snapshots
+              <i className={storageStatus?.cloudConfigured ? 'pi pi-google' : 'pi pi-server'} style={{ color: '#15803d', marginRight: '0.45rem' }} />
+              {storageStatus?.cloudConfigured ? 'Google Drive & Server Snapshots' : 'Saved Compressed Snapshots'}
             </h3>
             <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-              Instant one-click recovery points stored on the backend server
+              {storageStatus?.cloudConfigured
+                ? `Private gzip backups in Google Drive (${storageStatus.folderName || storageStatus.folderId}) · Restore directly without downloading`
+                : 'Compressed .ndjson.gz snapshots · Set GOOGLE_DRIVE_FOLDER_ID & GOOGLE_DRIVE_REFRESH_TOKEN to store in Google Drive'}
+              {scheduleStatus?.autoEnabled && ` · Auto cron: ${scheduleStatus.cronSchedule} (${scheduleStatus.timezone}, keeps last ${scheduleStatus.retentionCount})`}
             </span>
           </div>
           <Button
@@ -881,7 +940,14 @@ const DatabaseBackup: React.FC = () => {
             header="Snapshot"
             body={(s: SnapshotInfo) => (
               <div>
-                <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.82rem' }}>{s.note}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.82rem' }}>{s.note}</span>
+                  <Tag
+                    value={s.storage === 'gdrive' ? 'Drive · GZIP' : s.format === 'ndjson-gz' ? 'Local · GZIP' : 'Local JSON'}
+                    severity={s.storage === 'gdrive' ? 'info' : 'warning'}
+                    style={{ fontSize: '0.62rem', borderRadius: '6px', padding: '0.1rem 0.4rem' }}
+                  />
+                </div>
                 <code style={{ fontSize: '0.7rem', color: '#64748b' }}>{s.filename}</code>
               </div>
             )}
@@ -934,7 +1000,7 @@ const DatabaseBackup: React.FC = () => {
                   icon="pi pi-download"
                   severity="info"
                   outlined
-                  tooltip="Download JSON"
+                  tooltip={s.filename.endsWith('.gz') ? 'Download .ndjson.gz' : 'Download JSON'}
                   onClick={() => handleDownloadSnapshot(s)}
                   style={{ borderRadius: '8px', padding: '0.35rem 0.55rem' }}
                 />

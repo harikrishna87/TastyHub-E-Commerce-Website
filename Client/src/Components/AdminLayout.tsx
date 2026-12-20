@@ -1,9 +1,11 @@
-import React, { useContext, useState, useEffect, useCallback } from 'react';
+import React, { useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import gsap from 'gsap';
 import { AuthContext } from '../context/AuthContext';
 import { Sidebar } from 'primereact/sidebar';
 import axios from 'axios';
 import { formatDate } from '../utils/dateFormatter';
+import { animateCardsFromTopLeft, findAdminCards } from '../utils/adminCardAnimations';
 
 
 interface AdminLayoutProps {
@@ -22,7 +24,68 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [notifyDrawerOpen, setNotifyDrawerOpen] = useState<boolean>(false);
+  const contentRef = useRef<HTMLElement>(null);
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
+
+  useEffect(() => {
+    const mainEl = contentRef.current;
+    if (!mainEl) return;
+
+    const seenCards = new WeakSet<HTMLElement>();
+    let activeTweens: gsap.core.Tween[] = [];
+    const animatedTargets = new Set<HTMLElement>();
+    let rafId: number | null = null;
+    let isDisposed = false;
+
+    const runCardScan = () => {
+      rafId = null;
+      if (isDisposed || !contentRef.current) return;
+      const cards = findAdminCards(contentRef.current, true).filter(
+        (el) => !seenCards.has(el)
+      );
+      if (!cards.length) return;
+
+      cards.forEach((el) => {
+        seenCards.add(el);
+        animatedTargets.add(el);
+      });
+
+      const newTweens = animateCardsFromTopLeft(cards, {
+        originContainer: contentRef.current,
+        duration: 0.56,
+        maxStaggerSpread: 0.24,
+        staggerStep: 0.045,
+        startScale: 0.42,
+      });
+      activeTweens.push(...newTweens);
+    };
+
+    const scheduleScan = () => {
+      if (isDisposed || rafId !== null) return;
+      rafId = window.requestAnimationFrame(runCardScan);
+    };
+
+    scheduleScan();
+
+    const observer = new MutationObserver(() => {
+      scheduleScan();
+    });
+    observer.observe(mainEl, { childList: true, subtree: true });
+
+    return () => {
+      isDisposed = true;
+      observer.disconnect();
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      activeTweens.forEach((t) => t.kill());
+      activeTweens = [];
+      animatedTargets.forEach((el) => {
+        gsap.set(el, { clearProps: 'transform,opacity,transformOrigin,willChange,zIndex' });
+      });
+      animatedTargets.clear();
+    };
+  }, [location.pathname, location.search]);
 
   const fetchNotifications = useCallback(async () => {
     if (!auth?.token) return;
@@ -431,7 +494,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
           </div>
         </header>
 
-        <main style={styles.contentBody}>
+        <main ref={contentRef} style={styles.contentBody}>
           {children}
         </main>
       </div>
@@ -834,6 +897,7 @@ const styles = {
     flex: 1,
     backgroundColor: '#f8fafc',
     overflowY: 'auto' as const,
+    overflowX: 'hidden' as const,
   },
 };
 

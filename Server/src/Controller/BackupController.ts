@@ -1,6 +1,5 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
-import fs from 'fs';
 import path from 'path';
 import Order from '../Models/Orders';
 import User from '../Models/Users';
@@ -24,20 +23,23 @@ import AdminNotification from '../Models/AdminNotification';
 import SystemSettings from '../Models/SystemSettings';
 import ChatHistory from '../Models/ChatHistory';
 import { getPublicErrorMessage } from '../Utils/security';
+import {
+  BackupCollectionEntry,
+  BackupStorageKind,
+  createCompressedBackup,
+  deleteSnapshotByName,
+  enforceBackupRetention,
+  getBackupScheduleConfig,
+  isSafeBackupFilename,
+  listAllSnapshots,
+  openSnapshotStream,
+  restoreFromNdjsonGzipStream,
+  startScheduledBackups,
+} from '../Utils/cloudBackupService';
 
 const EJSON = mongoose.mongo.BSON.EJSON;
 
-interface CollectionEntry {
-  key: string;
-  label: string;
-  group: string;
-  description: string;
-  icon: string;
-  model: mongoose.Model<any>;
-  sensitive?: boolean;
-}
-
-const BACKUP_COLLECTIONS: CollectionEntry[] = [
+const BACKUP_COLLECTIONS: BackupCollectionEntry[] = [
   { key: 'products', label: 'Products & Menu', group: 'Core Catalog', description: 'All menu dishes, prices, descriptions, ingredients & ratings', icon: 'pi pi-box', model: Product },
   { key: 'restaurants', label: 'Restaurants', group: 'Core Catalog', description: 'Partner restaurants, cuisines, ratings & delivery info', icon: 'pi pi-shop', model: Restaurant },
   { key: 'orders', label: 'Orders', group: 'Sales & Users', description: 'Complete customer order history, items, addresses & statuses', icon: 'pi pi-shopping-bag', model: Order },
@@ -61,25 +63,12 @@ const BACKUP_COLLECTIONS: CollectionEntry[] = [
   { key: 'systemSettings', label: 'System Settings', group: 'System & Logs', description: 'Store status, delivery fees & support contact config', icon: 'pi pi-cog', model: SystemSettings },
 ];
 
-const COLLECTION_MAP = new Map<string, CollectionEntry>(
+const COLLECTION_MAP = new Map<string, BackupCollectionEntry>(
   BACKUP_COLLECTIONS.map((c) => [c.key, c])
 );
 
-const BACKUP_DIR = path.resolve(process.cwd(), 'backups');
-const SAFE_FILENAME_REGEX = /^tastyhub-backup-[a-zA-Z0-9._-]+\.json$/;
-
-const ensureBackupDir = (): void => {
-  if (!fs.existsSync(BACKUP_DIR)) {
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
-  }
-};
-
-const resolveSafeSnapshotPath = (filename: string): string | null => {
-  const base = path.basename(filename);
-  if (!SAFE_FILENAME_REGEX.test(base)) return null;
-  const fullPath = path.resolve(BACKUP_DIR, base);
-  if (!fullPath.startsWith(BACKUP_DIR + path.sep)) return null;
-  return fullPath;
+export const initScheduledDatabaseBackups = (): void => {
+  startScheduledBackups(BACKUP_COLLECTIONS);
 };
 
 const parseSelectedKeys = (raw: any): string[] => {
@@ -269,8 +258,6 @@ const runRestoreEngine = async (
 
 export const getBackupStatus = async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureBackupDir();
-
     const collectionsStatus = await Promise.all(
       BACKUP_COLLECTIONS.map(async (entry) => {
         let count = 0;
@@ -292,31 +279,8 @@ export const getBackupStatus = async (req: Request, res: Response): Promise<void
     );
 
     const totalDocuments = collectionsStatus.reduce((s, c) => s + c.count, 0);
-
-    const files = fs.readdirSync(BACKUP_DIR).filter((f) => SAFE_FILENAME_REGEX.test(f));
-    const snapshots = files
-      .map((filename) => {
-        try {
-          const fullPath = path.join(BACKUP_DIR, filename);
-          const stat = fs.statSync(fullPath);
-          const raw = fs.readFileSync(fullPath, 'utf-8');
-          const parsed = JSON.parse(raw);
-          return {
-            filename,
-            sizeBytes: stat.size,
-            createdAt: parsed?.meta?.createdAt || stat.mtime.toISOString(),
-            createdBy: parsed?.meta?.createdBy || 'Admin',
-            note: parsed?.meta?.note || 'Database snapshot',
-            totalDocuments: parsed?.meta?.totalDocuments || 0,
-            collectionCounts: parsed?.meta?.collectionCounts || {},
-            dbName: parsed?.meta?.dbName || 'Unknown',
-          };
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean)
-      .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const { snapshots, storageProvider, folderId, folderName, authMode, cloudError } = await listAllSnapshots();
+    const schedule = getBackupScheduleConfig();
 
     res.status(200).json({
       success: true,
@@ -326,7 +290,16 @@ export const getBackupStatus = async (req: Request, res: Response): Promise<void
       totalCollections: BACKUP_COLLECTIONS.length,
       collections: collectionsStatus,
       snapshots,
-      lastBackupAt: snapshots.length > 0 ? (snapshots[0] as any).createdAt : null,
+      lastBackupAt: snapshots.length > 0 ? snapshots[0].createdAt : null,
+      storage: {
+        provider: storageProvider,
+        folderId,
+        folderName,
+        authMode,
+        cloudConfigured: storageProvider === 'gdrive',
+        cloudError,
+      },
+      schedule,
     });
   } catch (err: any) {
     console.error('Error getting backup status:', err);
@@ -339,33 +312,22 @@ export const getBackupStatus = async (req: Request, res: Response): Promise<void
 
 export const createServerSnapshot = async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureBackupDir();
     const keys = parseSelectedKeys(req.body?.collections);
+    const entries = keys
+      .map((k) => COLLECTION_MAP.get(k))
+      .filter((e): e is BackupCollectionEntry => Boolean(e));
     const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 200) : 'Manual database snapshot';
     const createdBy = (req.user as any)?.email || (req.user as any)?.name || 'Admin';
 
-    const payload = await buildBackupPayload(keys, note, createdBy);
-    const serialized = EJSON.serialize(payload, { relaxed: false });
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `tastyhub-backup-${stamp}.json`;
-    const fullPath = path.join(BACKUP_DIR, filename);
-
-    fs.writeFileSync(fullPath, JSON.stringify(serialized, null, 2), 'utf-8');
-    const stat = fs.statSync(fullPath);
+    const snapshot = await createCompressedBackup(entries, note, createdBy);
+    const { retentionCount } = getBackupScheduleConfig();
+    const pruned = await enforceBackupRetention(snapshot.storage, retentionCount);
+    const destinationLabel = snapshot.storage === 'gdrive' ? 'Google Drive' : 'local server disk';
 
     res.status(201).json({
       success: true,
-      message: `Backup snapshot created with ${payload.meta.totalDocuments} documents across ${keys.length} collections.`,
-      snapshot: {
-        filename,
-        sizeBytes: stat.size,
-        createdAt: payload.meta.createdAt,
-        createdBy,
-        note,
-        totalDocuments: payload.meta.totalDocuments,
-        collectionCounts: payload.meta.collectionCounts,
-        dbName: payload.meta.dbName,
-      },
+      message: `Compressed snapshot saved to ${destinationLabel} (${snapshot.totalDocuments} docs across ${entries.length} collections)${pruned > 0 ? ` · Pruned ${pruned} old snapshot(s)` : ''}.`,
+      snapshot,
     });
   } catch (err: any) {
     console.error('Error creating backup snapshot:', err);
@@ -399,16 +361,38 @@ export const downloadLiveBackup = async (req: Request, res: Response): Promise<v
   }
 };
 
+const parsePreferredStorage = (raw: unknown): BackupStorageKind | undefined => {
+  if (raw === 'local') return 'local';
+  if (raw === 'gdrive') return 'gdrive';
+  return undefined;
+};
+
 export const downloadSnapshotFile = async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureBackupDir();
     const { filename } = req.params;
-    const fullPath = resolveSafeSnapshotPath(filename);
-    if (!fullPath || !fs.existsSync(fullPath)) {
+    const preferredStorage = parsePreferredStorage(req.query?.storage);
+    if (!isSafeBackupFilename(filename)) {
+      res.status(400).json({ success: false, message: 'Invalid snapshot filename' });
+      return;
+    }
+
+    const opened = await openSnapshotStream(filename, preferredStorage);
+    if (!opened) {
       res.status(404).json({ success: false, message: 'Snapshot file not found' });
       return;
     }
-    res.download(fullPath, path.basename(fullPath));
+
+    res.setHeader('Content-Type', opened.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${path.basename(filename)}"`);
+    opened.stream.on('error', (streamErr) => {
+      console.error('Error streaming snapshot download:', streamErr);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, message: 'Failed to stream snapshot file' });
+      } else {
+        res.end();
+      }
+    });
+    opened.stream.pipe(res);
   } catch (err: any) {
     console.error('Error downloading snapshot:', err);
     res.status(500).json({ success: false, message: getPublicErrorMessage(err, 'Failed to download snapshot') });
@@ -417,51 +401,80 @@ export const downloadSnapshotFile = async (req: Request, res: Response): Promise
 
 export const deleteSnapshotFile = async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureBackupDir();
     const { filename } = req.params;
-    const fullPath = resolveSafeSnapshotPath(filename);
-    if (!fullPath || !fs.existsSync(fullPath)) {
+    const preferredStorage = parsePreferredStorage(req.query?.storage);
+    if (!isSafeBackupFilename(filename)) {
+      res.status(400).json({ success: false, message: 'Invalid snapshot filename' });
+      return;
+    }
+
+    const deletedFrom = await deleteSnapshotByName(filename, preferredStorage);
+    if (!deletedFrom) {
       res.status(404).json({ success: false, message: 'Snapshot file not found' });
       return;
     }
-    fs.unlinkSync(fullPath);
-    res.status(200).json({ success: true, message: `Snapshot "${path.basename(fullPath)}" deleted.` });
+    res.status(200).json({
+      success: true,
+      message: `Snapshot "${path.basename(filename)}" deleted from ${deletedFrom === 'gdrive' ? 'Google Drive' : 'local server disk'}.`,
+    });
   } catch (err: any) {
     console.error('Error deleting snapshot:', err);
     res.status(500).json({ success: false, message: getPublicErrorMessage(err, 'Failed to delete snapshot') });
   }
 };
 
+const readStreamToUtf8 = async (stream: NodeJS.ReadableStream): Promise<string> => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString('utf-8');
+};
+
 export const restoreFromSnapshot = async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureBackupDir();
-    const { filename, mode } = req.body || {};
-    if (!filename || typeof filename !== 'string') {
-      res.status(400).json({ success: false, message: 'Snapshot filename is required' });
+    const { filename, mode, storage } = req.body || {};
+    if (!filename || typeof filename !== 'string' || !isSafeBackupFilename(filename)) {
+      res.status(400).json({ success: false, message: 'Valid snapshot filename is required' });
       return;
     }
 
-    const fullPath = resolveSafeSnapshotPath(filename);
-    if (!fullPath || !fs.existsSync(fullPath)) {
+    const preferredStorage = parsePreferredStorage(storage);
+    const opened = await openSnapshotStream(filename, preferredStorage);
+    if (!opened) {
       res.status(404).json({ success: false, message: 'Snapshot file not found' });
       return;
     }
 
     const restoreMode: 'merge' | 'replace' = mode === 'replace' ? 'replace' : 'merge';
-    const raw = fs.readFileSync(fullPath, 'utf-8');
-    const payload = EJSON.deserialize(JSON.parse(raw), { relaxed: false });
-    const availableKeys = Object.keys(payload?.collections || {}).filter((k) => COLLECTION_MAP.has(k));
-    const selectedKeys = req.body?.collections
-      ? parseSelectedKeys(req.body.collections).filter((k) => availableKeys.includes(k))
-      : availableKeys;
-
     const currentAdminId = (req.user as any)?._id ? String((req.user as any)._id) : undefined;
-    const summary = await runRestoreEngine(payload, selectedKeys, restoreMode, currentAdminId);
+    let summary: { results: RestoreCollectionResult[]; totalInserted: number; totalSkipped: number; totalDeleted: number };
 
+    if (filename.endsWith('.ndjson.gz')) {
+      const selectedKeys = parseSelectedKeys(req.body?.collections);
+      summary = await restoreFromNdjsonGzipStream(
+        opened.stream,
+        COLLECTION_MAP,
+        selectedKeys,
+        restoreMode,
+        currentAdminId
+      );
+    } else {
+      const raw = await readStreamToUtf8(opened.stream);
+      const payload = EJSON.deserialize(JSON.parse(raw), { relaxed: false });
+      const availableKeys = Object.keys(payload?.collections || {}).filter((k) => COLLECTION_MAP.has(k));
+      const selectedKeys = req.body?.collections
+        ? parseSelectedKeys(req.body.collections).filter((k) => availableKeys.includes(k))
+        : availableKeys;
+      summary = await runRestoreEngine(payload, selectedKeys, restoreMode, currentAdminId);
+    }
+
+    const sourceLabel = opened.storage === 'gdrive' ? 'Google Drive' : 'local server disk';
     res.status(200).json({
       success: true,
       mode: restoreMode,
-      message: `Restore complete! Inserted ${summary.totalInserted} documents (${summary.totalSkipped} skipped${restoreMode === 'replace' ? `, ${summary.totalDeleted} replaced` : ''}).`,
+      storage: opened.storage,
+      message: `Restore from ${sourceLabel} complete! Inserted ${summary.totalInserted} documents (${summary.totalSkipped} skipped${restoreMode === 'replace' ? `, ${summary.totalDeleted} replaced` : ''}).`,
       summary,
     });
   } catch (err: any) {
