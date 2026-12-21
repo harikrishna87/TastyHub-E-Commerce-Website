@@ -44,6 +44,7 @@ import SystemStats from './Pages/Admin/SystemStats'
 import InquiriesManagement from './Pages/Admin/InquiriesManagement'
 import DatabaseBackup from './Pages/Admin/DatabaseBackup'
 import NotFound from './Pages/Customer/NotFound'
+import { AdminTablePageSkeleton, DeliveryDashboardSkeleton } from './Components/Skeletons/PageSkeletons'
 
 
 const AppContent: React.FC = () => {
@@ -132,6 +133,10 @@ const AppContent: React.FC = () => {
 
     sessionStorage.setItem('th_last_inapp_route', p)
   }, [location.pathname, location.key, navigate])
+
+  if (auth?.isLoading && (isAdminRoute || isDeliveryRoute) && !isAuthRoute) {
+    return isDeliveryRoute ? <DeliveryDashboardSkeleton /> : <AdminTablePageSkeleton />
+  }
 
   if (auth?.isAuthenticated && auth.user?.role === 'admin') {
     return (
@@ -239,6 +244,18 @@ const AppContent: React.FC = () => {
 
           <Route path="/admin/home" element={<Navigate to="/admin/auth" replace />} />
           <Route path="/admin/orderanalytics" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/productspage" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/ordermanagement" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/customers" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/inquiries" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/delivery" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/coupons" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/restaurants" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/combodeals" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/giftcards" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/profilepage" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/systemstats" element={<Navigate to="/admin/auth" replace />} />
+          <Route path="/admin/backup" element={<Navigate to="/admin/auth" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
