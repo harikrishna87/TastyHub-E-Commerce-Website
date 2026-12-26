@@ -1,14 +1,13 @@
 # **TastyHub — Full-Stack E-Commerce Food Ordering & Delivery Ecosystem**
 
 [![React](https://img.shields.io/badge/React-v19.0.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-v5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-v5.7_/_v5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![PrimeReact](https://img.shields.io/badge/PrimeReact-v10.9-06B6D4?style=for-the-badge&logo=primereact&logoColor=white)](https://primereact.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-v20-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Express.js](https://img.shields.io/badge/Express.js-v5.1-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_v9-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Google Gemini AI](https://img.shields.io/badge/Google_Gemini-AI_Assistant-8E75C2?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
 [![Razorpay](https://img.shields.io/badge/Razorpay-Payment_Gateway-0C2340?style=for-the-badge&logo=razorpay&logoColor=white)](https://razorpay.com/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 **TastyHub** is an enterprise-grade, full-stack food ordering and delivery web application designed to deliver an intuitive, high-performance dining-at-home experience. Built around a modern emerald-and-white visual identity, TastyHub unifies three interconnected portals — **Customer Experience**, **Delivery Partner Ecosystem**, and **Enterprise Admin Suite** — backed by an AI-powered conversational dining assistant (**TastyBot**), real-time order tracking, multi-gateway payments, and live system telemetry.
 
@@ -30,7 +29,7 @@
 - [Environment Configuration](#-environment-configuration)
 - [Installation & Local Setup](#-installation--local-setup)
 - [Quality Assurance & Verification](#-quality-assurance--verification)
-- [Author & License](#-author--license)
+- [Author](#-author)
 
 ---
 
@@ -41,10 +40,10 @@ TastyHub leverages an end-to-end TypeScript architecture across client and serve
 | Layer | Technology | Key Capabilities & Architectural Role |
 |---|---|---|
 | **Frontend SPA** | **React 19** & **Vite 6** | Fast Single-Page Application (SPA) with lightning-fast Hot Module Replacement (HMR), context-driven global state (`AuthContext`), and modular routing via `react-router-dom` v7. |
-| **Type Safety** | **TypeScript 5.7** | Strict compiler settings (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`) across both `Client` and `Server`. Clean ESLint compliance with 0 errors and 0 warnings. |
-| **UI Design System** | **PrimeReact 10 & PrimeIcons** | Accessible, responsive design system. Leverages `<DataTable>`, `<Dialog>`, `<Carousel>`, `<Timeline>`, `<Card>`, `<Tag>`, `<Rating>`, `<Toast>`, and `<Sidebar>` styled with emerald-green accents and micro-animations. |
+| **Type Safety** | **TypeScript 5.7 (Client) / 5.8 (Server)** | Strict compiler settings (`strict: true` across both `Client` and `Server`; `noUnusedLocals: true` and `noUnusedParameters: true` in `Client/tsconfig.app.json`). Clean ESLint setup in `Client`. |
+| **UI Design System** | **PrimeReact 10, PrimeIcons & GSAP** | Accessible, responsive design system. Leverages `<DataTable>`, `<Dialog>`, `<Carousel>`, `<Timeline>`, `<Card>`, `<Tag>`, `<Rating>`, `<Toast>`, and `<Sidebar>` styled with emerald-green accents and GSAP micro-animations. |
 | **AI Dining Assistant** | **Google Gemini AI (`@google/genai`)** | Powers **TastyBot** with contextual Retrieval-Augmented Generation (RAG) over dishes, active coupons, combos, user orders, and dietary preferences. |
-| **Backend Framework** | **Node.js & Express 5** | RESTful API built on MVC architecture with TypeScript, Helmet security headers, strict CORS allowlists, anti-CSRF custom headers (`X-Requested-With`, `X-TH-Client`, `X-Request-Id`), request body sanitization, and centralized production-safe error handling. |
+| **Backend Framework** | **Node.js & Express 5** | RESTful API built on MVC architecture with TypeScript, Helmet security headers, strict CORS allowlists, anti-CSRF custom headers (`X-Requested-With`, `X-TH-Client`, `X-Request-Id`), request body sanitization, rate limiting (Redis with MongoDB fallback), and centralized production-safe error handling. |
 | **Database & ODM** | **MongoDB & Mongoose 9 (`mongodb` v7)** | Distributed document database hosting Users, Sessions, Products, Carts, Orders, Combos, Coupons, Gift Cards, Reviews, Inquiries, and Telemetry. Atomic conditional updates prevent double-spend/replay races; unique sparse `paymentId` indexes protect payments. |
 | **Authentication** | **HttpOnly Access & Rotating Refresh Tokens + Google OAuth 2.0** | Zero browser `localStorage`/`sessionStorage` token storage. Issues short-lived `15m` `HttpOnly` access JWTs (`type: 'access'`, `tokenVersion` revocation) plus rotating SHA-256-hashed `HttpOnly` refresh cookies (`POST /api/auth/refresh` with reuse detection), and Google Social Sign-In with `email_verified` and CSRF `state` verification. |
 | **Payment Gateway** | **Razorpay SDK** | Real-time payment orders, server-side catalog price recalculation, amount verification (≤ 1 paisa rounding tolerance), and cross-endpoint payment replay protection across Orders and Gift Cards. |
@@ -148,12 +147,17 @@ TastyHub leverages an end-to-end TypeScript architecture across client and serve
 *   **Support Inquiries Desk (`/admin/inquiries`)**:
     *   Review customer inquiries submitted via the Contact page.
     *   Filter inquiries by resolution state and send direct email/in-app responses back to the customer.
+*   **Delivery Partner Management (`/admin/delivery`)**:
+    *   Review, approve, and manage delivery partner accounts.
+    *   Process carrier bank withdrawal requests (`Pending`, `Approved`, `Rejected`).
 *   **Promotions & Deals Hub**:
-    *   **Dynamic Coupons (`/admin/coupons`)**: Create promo codes with percentage discounts, minimum cart thresholds, and expiry dates.
+    *   **Dynamic Coupons & Discounts (`/admin/coupons`)**: Tabbed hub (`?tab=coupons` / `?tab=discounts`) to create promo codes with percentage discounts, minimum cart thresholds, expiry dates, and catalog-level discounts.
     *   **Combo Deals (`/admin/combodeals`)**: Bundle multiple dishes into limited-time feast packages with access limits and expiration countdowns.
     *   **Gift Cards Management (`/admin/giftcards`)**: Issue and track custom gift voucher batches.
 *   **Dining & Banners Operations (`/admin/restaurants`)**:
     *   Tabbed management (`?tab=restaurants` / `?tab=banners`) to manage featured partner restaurants and dynamic hero promotional banners.
+*   **Database Backup & Restore (`/admin/backup`)**:
+    *   Trigger manual streaming gzip NDJSON backups (AES-256-GCM encrypted at rest when `BACKUP_ENCRYPTION_KEY` is configured), manage scheduled backups, browse Google Drive or local snapshots, and restore selected collections.
 *   **Live Admin Notifications Drawer**:
     *   Slide-out drawer polling every 30 seconds for real-time alerts on new orders and carrier withdrawal requests with unread counters and 1-click "Mark as Read".
 
@@ -199,7 +203,7 @@ Accessible to administrators at `/admin/systemstats`, this module provides live 
 *   **One-Click Evaluator Guest Account**:
     *   Instant **"Login as Guest Customer"** button using a cryptographically random password (direct password login blocked). Demo wallet auto-refill is enabled only in non-production environments.
 *   **Automated Security CI**:
-    *   GitHub Actions (`.github/workflows/ci.yml`) runs Client lint/build, Server TypeScript build, and an enforcing `npm audit --audit-level=high` job on every push and pull request. **0 known vulnerabilities** across both `Client` and `Server`.
+    *   GitHub Actions (`.github/workflows/ci.yml`) runs Client lint/build, Server TypeScript build, and an enforcing `npm audit --audit-level=high` job on every push and pull request to `main`.
 
 ---
 
@@ -215,7 +219,7 @@ flowchart TD
     end
 
     subgraph ServerLayer ["Backend API (Node.js + Express + TypeScript)"]
-        MW["Middleware\n(RBAC, Rate Limiting, JWT Cookie Parser)"]
+        MW["Middleware\n(RBAC, Rate Limiting, Sanitization, Metrics)"]
         AC["Auth & Session Controller"]
         OC["Order & Cart Controller"]
         CC["Gemini Chat Controller"]
@@ -228,7 +232,7 @@ flowchart TD
         GEMINI["Google Gemini API\n(@google/genai)"]
         RP["Razorpay Gateway\n(Payments & Webhooks)"]
         CLD["Cloudinary CDN\n(Image Storage)"]
-        BRV["Brevo SMTP\n(Transactional Emails & OTP)"]
+        BRV["Brevo SDK\n(Transactional Emails & OTP)"]
     end
 
     CP -->|HTTP / Cookies| MW
@@ -250,50 +254,71 @@ flowchart TD
 
 ```
 TastyHub-E-Commerce-Website/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                      # CI workflow (Client lint/build, Server build, npm audit)
 ├── Client/                             # React 19 Frontend Application
-│   ├── public/                         # Public static assets, banners, logo & not_found.jpg
+│   ├── public/                         # Public static assets, banners, logo.png & not_found.jpg
 │   ├── src/
-│   │   ├── Components/                 # Reusable UI components (Navbar, Footer, AdminLayout, etc.)
+│   │   ├── Components/                 # Reusable UI components
+│   │   │   ├── Skeletons/              # Loading skeleton primitives & page skeletons
 │   │   │   ├── AdminLayout.tsx         # Collapsible sidebar admin dashboard layout
 │   │   │   ├── ChatbotWidget.tsx       # TastyBot AI assistant floating widget
 │   │   │   ├── FoodNavbar.tsx          # Main navigation with ticker & cart count
 │   │   │   ├── FoodFooter.tsx          # Footer with social & quick links
+│   │   │   ├── GoogleCallback.tsx      # Google OAuth 2.0 callback handler
 │   │   │   └── ProtectedRoute.tsx      # Role-based route authorization guard
-│   │   ├── context/                    # React Context (AuthContext & Cart state)
+│   │   ├── context/                    # React Context (AuthContext)
 │   │   ├── Pages/                      # Application route pages
-│   │   │   ├── Admin/                  # Operations, Analytics, Products, CRM, Telemetry
-│   │   │   ├── Customer/               # Home, Store, Cart, Checkout, Wishlist, Profile
-│   │   │   └── Delivery/               # Partner Landing, Auth, Dashboard & Payouts
-│   │   ├── styles/                     # Global stylesheet definitions & PrimeReact theme overrides
+│   │   │   ├── Admin/                  # Analytics, Orders, Products, CRM, Inquiries, Delivery,
+│   │   │   │                           # Coupons, Combos, Gift Cards, Restaurants, System Stats, Backup
+│   │   │   ├── Customer/               # Home, Store, Cart, Checkout, Wishlist, Profile, Combos,
+│   │   │   │                           # Deals, Gift Cards, New Arrivals, FAQ, Contact, Policies, 404
+│   │   │   └── Delivery/               # Partner Landing, Auth & Dashboard
+│   │   ├── styles/                     # Global stylesheet definitions & landing design tokens
 │   │   ├── types/                      # TypeScript interface declarations
-│   │   ├── utils/                      # Date formatters & calculation helpers
+│   │   ├── utils/                      # adminCardAnimations, dateFormatter & securityHeaders
 │   │   ├── App.tsx                     # Main router and toast container
 │   │   └── main.tsx                    # React DOM root mounting
 │   ├── eslint.config.js                # ESLint flat config with TypeScript rules
 │   ├── package.json                    # Frontend dependencies & scripts
 │   ├── tsconfig.app.json               # Frontend TypeScript compiler options
+│   ├── tsconfig.node.json              # Vite/Node TypeScript compiler options
+│   ├── vercel.json                     # Vercel security headers (CSP, HSTS) & SPA rewrites
 │   └── vite.config.ts                  # Vite build configuration
 │
-├── Server/                             # Node.js + Express Backend Application
+├── Server/                             # Node.js + Express 5 Backend Application
 │   ├── src/
-│   │   ├── Config/                     # MongoDB connection & Cloudinary setup
-│   │   ├── Controller/                 # Request handlers (Auth, Orders, Chat, Delivery, etc.)
-│   │   │   ├── AuthController.ts       # Sign-in, sign-up, Google OAuth, session cookies
+│   │   ├── Config/                     # MongoDB connection (Database_Connection.ts) & FAQ seeding (SeedFAQs.ts)
+│   │   ├── Controller/                 # Request handlers
+│   │   │   ├── AdminAnalyticsController.ts
+│   │   │   ├── AdminNotification.ts
+│   │   │   ├── AuthController.ts       # Sign-in, sign-up, Google OAuth, OTP & session cookies
+│   │   │   ├── BackupController.ts     # Manual & scheduled database backup/restore handlers
+│   │   │   ├── Cart_ItemsController.ts
 │   │   │   ├── ChatController.ts       # Google Gemini AI contextual RAG engine
 │   │   │   ├── DeliveryController.ts   # Carrier status, orders, lifetime earnings & payouts
-│   │   │   ├── OrderController.ts      # Checkout, lifecycle status, refunds
-│   │   │   ├── ProductController.ts    # Product catalog management
+│   │   │   ├── FavoritesController.ts
+│   │   │   ├── InquiryController.ts
+│   │   │   ├── NotificationController.ts
+│   │   │   ├── OfferBannerController.ts
+│   │   │   ├── OrderController.ts      # Checkout, lifecycle status & refunds
+│   │   │   ├── ProductsControllers.ts  # Product catalog management
+│   │   │   ├── PromoController.ts      # Coupons, discounts, combos & gift cards
+│   │   │   ├── RestaurantController.ts
+│   │   │   ├── ReviewController.ts
 │   │   │   └── SystemStatsController.ts# API latency, requests & database health metrics
-│   │   ├── Middleware/                 # Auth verification, RBAC, sanitization, metrics & rate limiting
-│   │   ├── Models/                     # Mongoose document schemas
-│   │   ├── Routes/                     # REST route endpoints
-│   │   ├── Types/                      # Backend TypeScript interfaces
-│   │   ├── Utils/                      # Brevo email templates & invoice generators
+│   │   ├── Middleware/                 # AuthMiddleWare, MetricsMiddleware, RateLimitMiddleware, SanitizeMiddleware
+│   │   ├── Models/                     # 23 Mongoose document schemas (Users, Orders, Products, etc.)
+│   │   ├── Routes/                     # 18 REST route modules (incl. Razorpay_payment.ts, BackupRoutes.ts)
+│   │   ├── Types/                      # Backend TypeScript interfaces & Express type augmentations
+│   │   ├── Utils/                      # EmailService, MetricsTracker, cloudBackupService, firebaseAdmin,
+│   │   │                               # googleDriveBackup, jwt, security & sessionHelper
 │   │   └── index.ts                    # Express app initialization & server entrypoint
 │   ├── package.json                    # Backend dependencies & scripts
 │   └── tsconfig.json                   # Backend TypeScript compiler options
 │
-└── README.md                           # Comprehensive project documentation
+└── README.md                           # Project documentation
 ```
 
 ---
@@ -329,7 +354,7 @@ CLIENT_HEADER_VALUE=web
 REQUEST_ID_HEADER=X-Request-Id
 REMEMBER_TOKEN_HEADER=X-Remember-Token
 
-# Optional Redis store for distributed rate limiting
+# Optional Redis store for distributed rate limiting (falls back to MongoDB store if unset)
 REDIS_URL=
 
 # Google OAuth 2.0 (Social Sign-In)
@@ -383,7 +408,7 @@ VITE_REQUEST_ID_HEADER=X-Request-Id
 ## 🚀 **Installation & Local Setup**
 
 ### Prerequisites
-- **Node.js** (v18.0.0 or higher recommended)
+- **Node.js** (v20.0.0 or higher recommended)
 - **npm** (v9.0.0 or higher)
 - **MongoDB Atlas** cluster or local MongoDB instance
 
@@ -446,9 +471,3 @@ npm audit
 
 *   **Veta Hari Babu** — *Full Stack Software Developer*
 *   GitHub: [@harikrishna87](https://github.com/harikrishna87)
-
----
-
-## 📄 **License**
-
-This project is open-source and licensed under the [MIT License](LICENSE). You are welcome to use, study, and build upon this software with appropriate credit.
